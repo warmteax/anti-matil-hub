@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3">Task & Workload Balancer</h3>
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="POST" class="row g-2">
+            <input type="hidden" name="action" value="add">
+            <div class="col-md-4"><input class="form-control" name="title" placeholder="Task description" required></div>
+            <div class="col-md-3">
+                <select class="form-select" name="assignee_id">
+                    {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select" name="weight">
+                    <option value="1">Weight: 1 (Easy)</option>
+                    <option value="3" selected>Weight: 3 (Medium)</option>
+                    <option value="5">Weight: 5 (Hard)</option>
+                </select>
+            </div>
+            <div class="col-md-2"><input type="date" class="form-control" name="due_date" required></div>
+            <div class="col-md-1"><button class="btn btn-primary w-100">Add</button></div>
+        </form>
+    </div>
+</div>
+
+<table class="table bg-white shadow-sm">
+    <thead><tr><th>Task</th><th>Assignee</th><th>Weight</th><th>Due</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for t in tasks %}
+        <tr>
+            <td>{{ t.title }}</td>
+            <td>{{ t.assignee_name }}</td>
+            <td>{{ t.weight }}</td>
+            <td>{{ t.due_date }}</td>
+            <td>
+                <form method="POST" class="d-flex gap-1">
+                    <input type="hidden" name="action" value="status">
+                    <input type="hidden" name="task_id" value="{{ t.id }}">
+                    {% for st in ['Todo', 'Doing', 'Done'] %}
+                    <button name="status" value="{{ st }}" class="btn btn-sm btn-{{ 'success' if t.status == st else 'outline-secondary' }}">{{ st }}</button>
+                    {% endfor %}
+                </form>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

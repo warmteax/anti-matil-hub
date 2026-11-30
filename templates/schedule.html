@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<h3 class="mb-3">Meeting Time Overlap Finder</h3>
+<div class="row g-4">
+    <div class="col-md-8">
+        <form method="POST" class="card shadow-sm p-3">
+            <div class="mb-3">
+                <label class="form-label fw-bold">Select Your Name:</label>
+                <select class="form-select" name="member_id">
+                    {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+                </select>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm text-center">
+                    <thead><tr><th>Hour</th>{% for d in days %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+                    <tbody>
+                    {% for h in hours %}
+                        <tr>
+                            <td>{{ "%02d:00"|format(h) }}</td>
+                            {% for d in days %}
+                            <td><input type="checkbox" name="slots" value="{{ d }}-{{ h }}"></td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button class="btn btn-primary">Save My Free Slots</button>
+        </form>
+    </div>
+    <div class="col-md-4">
+        <div class="card shadow-sm">
+            <div class="card-header fw-bold">Top Matching Meeting Windows</div>
+            <ul class="list-group list-group-flush">
+                {% for s in best_slots %}
+                <li class="list-group-item">
+                    <strong>{{ s.day }} ({{ s.hour }})</strong> — {{ s.count }}/{{ s.total }} available<br>
+                    <small class="text-muted">{{ s.names }}</small>
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted">No availability submitted yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

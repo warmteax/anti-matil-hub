@@ -1,0 +1,160 @@
+import sqlite3
+
+DB_NAME = "project_hub.db"
+
+
+def get_db():
+    conn = sqlite3.connect(DB_NAME)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db():
+    conn = get_db()
+    cur = conn.cursor()
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS projects (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            github_owner TEXT NOT NULL,
+            github_repo TEXT NOT NULL,
+            deadline TEXT NOT NULL
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS members (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            github_username TEXT NOT NULL,
+            role TEXT NOT NULL
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS tasks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            assignee_id INTEGER,
+            weight INTEGER DEFAULT 1,
+            status TEXT DEFAULT 'Todo',
+            due_date TEXT,
+            FOREIGN KEY (assignee_id) REFERENCES members (id)
+        )
+    """)
+
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS availabilities (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            member_id INTEGER NOT NULL,
+            day TEXT NOT NULL,
+            hour_slot INTEGER NOT NULL,
+            FOREIGN KEY (member_id) REFERENCES members (id)
+        )
+    """)
+
+    cur.execute("SELECT COUNT(*) FROM projects")
+    if cur.fetchone()[0] == 0:
+        cur.execute(
+            "INSERT INTO projects (name, github_owner, github_repo, deadline) VALUES (?, ?, ?, ?)",
+            ("DDP1 Anti-Matil Hub", "octocat", "Hello-World", "2026-12-10"),
+        )
+        sample_members = [
+            ("Member 1 (Lead)", "username1", "Backend & DB"),
+            ("Member 2", "username2", "GitHub API Auditor"),
+            ("Member 3", "username3", "Schedule Matcher"),
+            ("Member 4", "username4", "Task & Workload"),
+        ]
+        cur.executemany(
+            "INSERT INTO members (name, github_username, role) VALUES (?, ?, ?)",
+            sample_members,
+        )
+
+    conn.commit()
+    conn.close()
+
+
+def get_project():
+    conn = get_db()
+    project = conn.execute("SELECT * FROM projects LIMIT 1").fetchone()
+    conn.close()
+    return dict(project) if project else None
+
+
+def update_project(name, github_owner, github_repo, deadline):
+    conn = get_db()
+    conn.execute(
+        "UPDATE projects SET name = ?, github_owner = ?, github_repo = ?, deadline = ? WHERE id = 1",
+        (name, github_owner, github_repo, deadline),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_members():
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM members").fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def add_member(name, github_username, role):
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO members (name, github_username, role) VALUES (?, ?, ?)",
+        (name, github_username, role),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_tasks():
+    conn = get_db()
+    rows = conn.execute("""
+        SELECT tasks.*, members.name AS assignee_name
+        FROM tasks
+        LEFT JOIN members ON tasks.assignee_id = members.id
+        ORDER BY tasks.id DESC
+    """).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def add_task(title, assignee_id, weight, due_date):
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO tasks (title, assignee_id, weight, status, due_date) VALUES (?, ?, ?, 'Todo', ?)",
+        (title, assignee_id, weight, due_date),
+    )
+    conn.commit()
+    conn.close()
+
+
+def update_task_status(task_id, status):
+    conn = get_db()
+    conn.execute("UPDATE tasks SET status = ? WHERE id = ?", (status, task_id))
+    conn.commit()
+    conn.close()
+
+
+def get_availabilities():
+    conn = get_db()
+    rows = conn.execute("""
+        SELECT availabilities.*, members.name AS member_name
+        FROM availabilities
+        JOIN members ON availabilities.member_id = members.id
+    """).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def replace_member_availability(member_id, slots):
+    conn = get_db()
+    conn.execute("DELETE FROM availabilities WHERE member_id = ?", (member_id,))
+    conn.executemany(
+        "INSERT INTO availabilities (member_id, day, hour_slot) VALUES (?, ?, ?)",
+        [(member_id, day, hour) for day, hour in slots],
+    )
+    conn.commit()
+    conn.close()

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="mb-0">{{ project.name }}</h2>
+        <small class="text-muted">Repo: <strong>{{ project.github_owner }}/{{ project.github_repo }}</strong> | Deadline: {{ project.deadline }}</small>
+    </div>
+</div>
+
+{% if api_error %}
+<div class="alert alert-warning">{{ api_error }}</div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+    <div class="col-md-7">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-bold">GitHub Contribution & Anti-Matil Monitor</div>
+            <div class="card-body">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr><th>Member</th><th>GitHub</th><th>Commits</th><th>Share</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                    {% for g in github_stats %}
+                        <tr>
+                            <td>{{ g.name }}</td>
+                            <td>@{{ g.github_username }}</td>
+                            <td>{{ g.commit_count }}</td>
+                            <td>{{ g.percentage }}%</td>
+                            <td><span class="badge bg-{{ 'danger' if 'At Risk' in g.status else 'success' }}">{{ g.status }}</span></td>
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-5">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-bold">Commits vs. Task Weight</div>
+            <div class="card-body">
+                <canvas id="contribChart"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header fw-bold">Project & Repository Settings</div>
+            <div class="card-body">
+                <form method="POST" action="/setup">
+                    <input type="hidden" name="action" value="update_project">
+                    <div class="mb-2"><input class="form-control" name="name" value="{{ project.name }}" placeholder="Project Name" required></div>
+                    <div class="row g-2 mb-2">
+                        <div class="col"><input class="form-control" name="github_owner" value="{{ project.github_owner }}" placeholder="GitHub Owner" required></div>
+                        <div class="col"><input class="form-control" name="github_repo" value="{{ project.github_repo }}" placeholder="Repo Name" required></div>
+                    </div>
+                    <div class="mb-2"><input type="date" class="form-control" name="deadline" value="{{ project.deadline }}" required></div>
+                    <button class="btn btn-primary btn-sm">Save Project</button>
+                </form>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header fw-bold">Add Team Member</div>
+            <div class="card-body">
+                <form method="POST" action="/setup">
+                    <input type="hidden" name="action" value="add_member">
+                    <div class="mb-2"><input class="form-control" name="member_name" placeholder="Full Name" required></div>
+                    <div class="row g-2 mb-2">
+                        <div class="col"><input class="form-control" name="github_username" placeholder="GitHub Username" required></div>
+                        <div class="col"><input class="form-control" name="role" placeholder="Assigned Module" required></div>
+                    </div>
+                    <button class="btn btn-dark btn-sm">Add Member</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+new Chart(document.getElementById('contribChart'), {
+    type: 'bar',
+    data: {
+        labels: {{ chart_labels | tojson }},
+        datasets: [
+            { label: 'GitHub Commits', data: {{ commit_counts | tojson }}, backgroundColor: '#0d6efd' },
+            { label: 'Task Weight', data: {{ task_weights | tojson }}, backgroundColor: '#198754' }
+        ]
+    }
+});
+</script>
+{% endblock %}
