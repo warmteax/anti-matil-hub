@@ -158,3 +158,17 @@ def replace_member_availability(member_id, slots):
     )
     conn.commit()
     conn.close()
+def delete_member(member_id):
+    conn = get_db()
+    conn.execute("DELETE FROM availabilities WHERE member_id = ?", (member_id,))
+    conn.execute("UPDATE tasks SET assignee_id = NULL WHERE assignee_id = ?", (member_id,))
+    conn.execute("DELETE FROM members WHERE id = ?", (member_id,))
+    conn.commit()
+    conn.close()
+
+
+def delete_task(task_id):
+    conn = get_db()
+    conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    conn.commit()
+    conn.close()    

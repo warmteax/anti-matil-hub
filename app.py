@@ -42,22 +42,37 @@ def dashboard():
     )
 
 
+def parse_github_input(owner_input, repo_input):
+    """Allows users to paste a full GitHub URL or type owner/repo directly."""
+    for val in (owner_input, repo_input):
+        if "github.com/" in val:
+            part = val.split("github.com/")[1].strip().strip("/")
+            segments = part.replace(".git", "").split("/")
+            if len(segments) >= 2:
+                return segments[0], segments[1]
+    return owner_input.strip(), repo_input.strip()
+
 @app.route("/setup", methods=["POST"])
 def setup():
     action = request.form.get("action")
     if action == "update_project":
+        owner, repo = parse_github_input(
+            request.form["github_owner"], request.form["github_repo"]
+        )
         models.update_project(
-            request.form["name"],
-            request.form["github_owner"].strip(),
-            request.form["github_repo"].strip(),
+            request.form["name"].strip(),
+            owner,
+            repo,
             request.form["deadline"],
         )
     elif action == "add_member":
         models.add_member(
             request.form["member_name"].strip(),
-            request.form["github_username"].strip(),
+            request.form["github_username"].strip().lstrip("@"),
             request.form["role"].strip(),
         )
+    elif action == "delete_member":
+        models.delete_member(int(request.form["member_id"]))
     return redirect(url_for("dashboard"))
 
 
@@ -67,7 +82,7 @@ def tasks():
         action = request.form.get("action")
         if action == "add":
             models.add_task(
-                request.form["title"],
+                request.form["title"].strip(),
                 int(request.form["assignee_id"]),
                 int(request.form["weight"]),
                 request.form["due_date"],
@@ -77,6 +92,8 @@ def tasks():
                 int(request.form["task_id"]),
                 request.form["status"],
             )
+        elif action == "delete":
+            models.delete_task(int(request.form["task_id"]))
         return redirect(url_for("tasks"))
 
     members = models.get_members()
@@ -88,7 +105,6 @@ def tasks():
         tasks=all_tasks,
         workload_stats=workload_stats,
     )
-
 
 @app.route("/schedule", methods=["GET", "POST"])
 def schedule():
