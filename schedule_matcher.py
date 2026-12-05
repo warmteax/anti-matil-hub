@@ -19,7 +19,6 @@ def evaluate_meeting_vote(members, availabilities, now=None):
         }
 
     now = now or datetime.now()
-    today_weekday_idx = now.weekday()
 
     voted_ids = {row["member_id"] for row in availabilities}
     voted_members = [m for m in members if m["id"] in voted_ids]
@@ -37,7 +36,6 @@ def evaluate_meeting_vote(members, availabilities, now=None):
 
     slot_counts = {f"{d}-{h}": len(mids) for (d, h), mids in slot_map.items()}
 
-    # Build chronological slots over the next 7 days starting from right now
     chronological_slots = []
     for day_offset in range(7):
         target_dt = now + timedelta(days=day_offset)
@@ -60,6 +58,7 @@ def evaluate_meeting_vote(members, availabilities, now=None):
 
             start_stamp = target_dt.strftime("%Y%m%d") + f"T{hour:02d}0000"
             end_stamp = target_dt.strftime("%Y%m%d") + f"T{hour + 1:02d}0000"
+            time_label = f"{hour:02d}:00 - {hour + 1:02d}:00"
 
             chronological_slots.append({
                 "day_offset": day_offset,
@@ -67,7 +66,8 @@ def evaluate_meeting_vote(members, availabilities, now=None):
                 "date_iso": date_iso,
                 "date_display": date_display,
                 "hour": hour,
-                "time_label": f"{hour:02d}:00 - {hour + 1:02d}:00",
+                "time_label": time_label,
+                "full_label": f"{date_display} • {time_label}",
                 "gcal_dates": f"{start_stamp}/{end_stamp}",
                 "count": count,
                 "total": total_members,
@@ -78,9 +78,6 @@ def evaluate_meeting_vote(members, availabilities, now=None):
                 "meets_quorum": count >= math.ceil(0.75 * total_members),
             })
 
-    # Rule:
-    # 1. Pick earliest chronological slot that meets 100% of members.
-    # 2. If none exists, pick earliest chronological slot that meets >= 75% of members.
     unanimous_slots = [s for s in chronological_slots if s["is_unanimous"]]
     quorum_slots = [s for s in chronological_slots if s["meets_quorum"]]
 

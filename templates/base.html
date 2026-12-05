@@ -11,7 +11,7 @@
             --brand-purple: #8b5cf6;
             --brand-pink: #ec4899;
             --brand-sky: #38bdf8;
-            --surface-glass: rgba(255, 255, 255, 0.86);
+            --surface-glass: rgba(255, 255, 255, 0.88);
             --border-soft: rgba(139, 92, 246, 0.14);
         }
         body {
@@ -44,7 +44,7 @@
             box-shadow: 0 10px 24px rgba(236, 72, 153, 0.30);
         }
         .navbar-glass {
-            background: rgba(255, 255, 255, 0.82);
+            background: rgba(255, 255, 255, 0.84);
             backdrop-filter: blur(14px);
             -webkit-backdrop-filter: blur(14px);
             border-bottom: 1px solid var(--border-soft);
@@ -115,14 +115,14 @@
 <body>
 <nav class="navbar navbar-expand-lg navbar-glass sticky-top mb-4">
     <div class="container">
-        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ '/dashboard' if active_project else '/' }}">
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ '/dashboard' if active_project and current_user_name else '/' }}">
             <span class="kpi-icon text-white" style="width:34px;height:34px;font-size:1rem;background:linear-gradient(135deg,#8b5cf6,#ec4899);">
                 <i class="bi bi-shield-check"></i>
             </span>
             <span class="gradient-text fs-5">Anti-Matil Hub</span>
         </a>
 
-        {% if active_project %}
+        {% if active_project and current_user_name %}
         <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
             <span class="navbar-toggler-icon"></span>
         </button>
@@ -145,10 +145,16 @@
                 </li>
             </ul>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <span class="room-chip font-monospace" title="Team Room Code">
+                <a href="/join/{{ active_project.room_code }}?switch_name=1"
+                   class="badge rounded-pill bg-white text-dark border text-decoration-none px-3 py-2"
+                   title="Click to switch your name in this room">
+                    <i class="bi bi-person-circle text-primary me-1"></i>{{ current_user_name }}
+                    {% if is_leader %}<span class="text-primary fw-bold">(Leader)</span>{% endif %}
+                </a>
+                <span class="room-chip font-monospace" title="Private Team Room Code">
                     <i class="bi bi-door-open me-1"></i>{{ formatted_room_code }}
                 </span>
-                <a href="/room/leave" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Switch or Create Another Room">
+                <a href="/room/leave" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Leave or Switch Room">
                     <i class="bi bi-box-arrow-left me-1"></i>Switch Room
                 </a>
             </div>

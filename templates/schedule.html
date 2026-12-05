@@ -37,9 +37,9 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-        <h3 class="fw-bold mb-0 gradient-text">Meeting Vote & Google Meet Sync</h3>
+        <h3 class="fw-bold mb-0 gradient-text">Spare Time Vote & Leader Meeting Control</h3>
         <small class="text-muted">
-            Once all members vote, we auto-select the earliest <strong>100% unanimous</strong> slot (or earliest <strong>75%+ quorum</strong> slot).
+            Each member edits only their own spare time. Once voted, the Leader locks in the next meeting (100% unanimous or earliest 75%+ quorum).
         </small>
     </div>
     <div class="d-flex align-items-center gap-2">
@@ -64,72 +64,149 @@
             <i class="bi bi-hourglass-split me-1"></i>{{ m.name }} (Waiting)
         </span>
         {% endfor %}
-        {% if not members %}
-        <span class="text-muted small">Add team members on the Dashboard first to start voting.</span>
-        {% endif %}
     </div>
 </div>
 
-<!-- CONFIRMED NEXT MEETING & GOOGLE MEET LAUNCHER -->
-{% if recommended %}
+<!-- CASE 1: LEADER HAS ALREADY LOCKED IN THE NEXT MEETING (PREVENTS DAILY/HOURLY SPAM) -->
+{% if project.next_meeting_label %}
+<div class="card meet-hero-card p-4 mb-4">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-7">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge rounded-pill bg-success px-3 py-1">
+                    <i class="bi bi-patch-check-fill me-1"></i>OFFICIAL NEXT MEETING SCHEDULED
+                </span>
+                {% if project.next_meeting_tier %}
+                <span class="badge rounded-pill bg-dark">{{ project.next_meeting_tier }}</span>
+                {% endif %}
+            </div>
+            <h4 class="fw-bold mb-1">
+                <i class="bi bi-calendar-check text-primary me-2"></i>{{ project.next_meeting_label }}
+            </h4>
+            <div class="small text-dark mb-1">
+                <strong>Participants:</strong> {{ project.next_meeting_attendees or 'All Team Members' }}
+            </div>
+            <div class="small text-muted">
+                <i class="bi bi-shield-check text-success me-1"></i>
+                Locked by Leader ({{ project.leader_email }}). No new meeting will trigger until this meeting is conducted.
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="bg-white rounded-4 p-3 border shadow-sm">
+                {% if project.meet_link %}
+                <div class="mb-2">
+                    <a href="{{ project.meet_link }}" target="_blank" class="btn btn-success w-100 rounded-pill fw-semibold">
+                        <i class="bi bi-camera-video-fill me-2"></i>Join Google Meet Room
+                    </a>
+                </div>
+                {% endif %}
+
+                {% if is_leader %}
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <a href="{{ confirmed_links.gcal_url }}" target="_blank" class="btn btn-gradient btn-sm rounded-pill flex-fill">
+                        <i class="bi bi-calendar-plus me-1"></i>Create GMeet via Calendar
+                    </a>
+                    <a href="{{ confirmed_links.instant_meet_url }}" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill flex-fill">
+                        <i class="bi bi-camera-video me-1"></i>Instant Meet
+                    </a>
+                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill" data-invite="{{ confirmed_links.wa_invite_text }}" onclick="copyWaInvite(this)">
+                        <i class="bi bi-whatsapp"></i>
+                    </button>
+                </div>
+
+                <form method="POST" class="d-flex gap-1 mb-3">
+                    <input type="hidden" name="action" value="save_meet_link">
+                    <input type="url" name="meet_link" class="form-control form-control-sm" value="{{ project.meet_link or '' }}" placeholder="Paste meet.google.com/xxx-yyyy-zzz">
+                    <button class="btn btn-dark btn-sm rounded-pill px-3">Save Link</button>
+                </form>
+
+                <form method="POST" class="border-top pt-2" onsubmit="return confirm('Mark this meeting as conducted so you can plan the next one later?')">
+                    <input type="hidden" name="action" value="complete_meeting">
+                    <div class="form-check small mb-2">
+                        <input class="form-check-input" type="checkbox" name="reset_votes" value="yes" id="resetVotesChk">
+                        <label class="form-check-label text-muted" for="resetVotesChk">
+                            Also clear old spare-time votes so everyone re-votes fresh
+                        </label>
+                    </div>
+                    <button class="btn btn-outline-dark btn-sm rounded-pill w-100 fw-semibold">
+                        <i class="bi bi-check2-all me-1"></i>Mark Meeting Conducted
+                    </button>
+                </form>
+                {% else %}
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill w-100" data-invite="{{ confirmed_links.wa_invite_text }}" onclick="copyWaInvite(this)">
+                        <i class="bi bi-whatsapp me-1"></i>Copy Meeting Details to WA
+                    </button>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CASE 2: NO ACTIVE MEETING YET — SHOW RECOMMENDATION & LEADER CONFIRMATION -->
+{% elif recommended %}
 <div class="card meet-hero-card p-4 mb-4">
     <div class="row g-3 align-items-center">
         <div class="col-lg-7">
             <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                 <span class="badge rounded-pill bg-{{ 'success' if vote_summary.all_voted else 'warning text-dark' }} px-3 py-1">
-                    <i class="bi bi-{{ 'patch-check-fill' if vote_summary.all_voted else 'clock-history' }} me-1"></i>
-                    {{ 'CONFIRMED NEXT MEETING (ALL VOTED)' if vote_summary.all_voted else 'LEADING PREVIEW (WAITING FOR REMAINING VOTES)' }}
+                    <i class="bi bi-{{ 'stars' if vote_summary.all_voted else 'clock-history' }} me-1"></i>
+                    {{ 'READY FOR LEADER TO SET MEETING' if vote_summary.all_voted else 'LEADING SPARE-TIME SLOT (WAITING FOR VOTES)' }}
                 </span>
                 <span class="badge rounded-pill bg-dark">{{ recommended.match_tier }}</span>
             </div>
             <h4 class="fw-bold mb-1">
-                <i class="bi bi-calendar-check text-primary me-2"></i>{{ recommended.date_display }} • {{ recommended.time_label }}
+                <i class="bi bi-calendar-event text-primary me-2"></i>{{ recommended.full_label }}
             </h4>
             <div class="small text-dark mb-1">
-                <strong>Attending ({{ recommended.count }}/{{ recommended.total }}):</strong> {{ recommended.available_members | join(', ') }}
+                <strong>Available ({{ recommended.count }}/{{ recommended.total }}):</strong> {{ recommended.available_members | join(', ') }}
                 {% if recommended.missing_members %}
                 <span class="text-muted"> • Missing: {{ recommended.missing_members | join(', ') }}</span>
                 {% endif %}
             </div>
             <div class="small text-muted">
-                <i class="bi bi-envelope-at text-primary me-1"></i>Leader Host Account: <strong>{{ project.leader_email or 'Set leader email in Dashboard' }}</strong>
+                <i class="bi bi-envelope-at text-primary me-1"></i>Leader Host: <strong>{{ project.leader_email }}</strong>
             </div>
         </div>
 
         <div class="col-lg-5">
-            {% if vote_summary.all_voted %}
+            {% if is_leader %}
             <div class="bg-white rounded-4 p-3 border shadow-sm">
-                {% if project.meet_link %}
-                <div class="mb-2">
-                    <a href="{{ project.meet_link }}" target="_blank" class="btn btn-success w-100 rounded-pill fw-semibold">
-                        <i class="bi bi-camera-video-fill me-2"></i>Join Saved Google Meet
-                    </a>
-                </div>
-                {% endif %}
+                <form method="POST">
+                    <input type="hidden" name="action" value="confirm_meeting">
+                    <input type="hidden" name="meeting_label" value="{{ recommended.full_label }}">
+                    <input type="hidden" name="meeting_date_iso" value="{{ recommended.date_iso }}">
+                    <input type="hidden" name="meeting_gcal_dates" value="{{ recommended.gcal_dates }}">
+                    <input type="hidden" name="meeting_attendees" value="{{ recommended.available_members | join(', ') }}">
+                    <input type="hidden" name="meeting_tier" value="{{ recommended.match_tier }}">
 
-                <div class="d-flex flex-wrap gap-2 mb-2">
-                    <a href="{{ recommended.gcal_url }}" target="_blank" class="btn btn-gradient btn-sm rounded-pill flex-fill">
-                        <i class="bi bi-calendar-plus me-1"></i>Create GMeet via Calendar
-                    </a>
-                    <a href="{{ recommended.instant_meet_url }}" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill flex-fill">
-                        <i class="bi bi-camera-video me-1"></i>Instant Meet Room
-                    </a>
-                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill" data-invite="{{ recommended.wa_invite_text }}" onclick="copyWaInvite(this)">
-                        <i class="bi bi-whatsapp"></i>
+                    <div class="mb-2">
+                        <input type="url" name="meet_link" class="form-control form-control-sm" placeholder="Optional: paste meet.google.com/xxx-yyyy-zzz">
+                    </div>
+                    <button type="submit" class="btn btn-gradient btn-sm rounded-pill w-100 fw-semibold mb-2">
+                        <i class="bi bi-patch-check-fill me-1"></i>Set as Official Next Meeting
                     </button>
-                </div>
-
-                <form method="POST" class="d-flex gap-1 mt-2">
-                    <input type="hidden" name="action" value="save_meet_link">
-                    <input type="url" name="meet_link" class="form-control form-control-sm" value="{{ project.meet_link or '' }}" placeholder="Paste meet.google.com/xxx-yyyy-zzz here">
-                    <button class="btn btn-dark btn-sm rounded-pill px-3">Save</button>
                 </form>
+                <div class="d-flex gap-2">
+                    <a href="{{ recommended.gcal_url }}" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill flex-fill">
+                        <i class="bi bi-calendar-plus me-1"></i>Open GCal
+                    </a>
+                    <a href="{{ recommended.instant_meet_url }}" target="_blank" class="btn btn-outline-dark btn-sm rounded-pill flex-fill">
+                        <i class="bi bi-camera-video me-1"></i>New GMeet
+                    </a>
+                </div>
             </div>
             {% else %}
             <div class="bg-white rounded-4 p-3 border text-center">
-                <i class="bi bi-lock-fill text-warning fs-4 d-block mb-1"></i>
-                <div class="small fw-semibold">Google Meet Host Controls Locked</div>
-                <small class="text-muted">Unlocks automatically once all {{ members|length }} members submit their availability votes.</small>
+                <i class="bi bi-person-badge text-primary fs-4 d-block mb-1"></i>
+                <div class="small fw-semibold">Waiting for Leader Confirmation</div>
+                <small class="text-muted">Once everyone votes, <strong>{{ project.leader_name or 'the Team Leader' }}</strong> will lock in this meeting slot.</small>
+                <form method="POST" action="/room/verify-leader" class="d-flex gap-1 mt-2">
+                    <input type="email" name="leader_email" class="form-control form-control-sm" placeholder="Leader email to unlock host" required>
+                    <button class="btn btn-outline-dark btn-sm rounded-pill px-3">Verify</button>
+                </form>
             </div>
             {% endif %}
         </div>
@@ -141,17 +218,17 @@
     <div class="col-lg-8">
         <form method="POST" class="card p-3 p-md-4">
             <input type="hidden" name="action" value="vote">
-            <div class="row g-2 align-items-end mb-3">
-                <div class="col-md-6">
-                    <label class="form-label fw-bold mb-1">1. Select Your Name to Vote:</label>
-                    <select class="form-select" id="memberSelect" name="member_id" onchange="loadMemberSlots()">
-                        {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
-                    </select>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <span class="badge rounded-pill px-3 py-2" style="background:rgba(139,92,246,0.12);color:#6d28d9;font-size:0.88rem;">
+                        <i class="bi bi-person-lock me-1"></i>Editing Personal Spare Time: <strong>{{ current_member.name }}</strong>
+                    </span>
+                    <div class="small text-muted mt-1">Only you can edit your own schedule cells.</div>
                 </div>
-                <div class="col-md-6 d-flex gap-2 justify-content-md-end">
-                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="clearAllSlots()">Clear Grid</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="clearAllSlots()">Clear My Grid</button>
                     <button type="submit" class="btn btn-gradient btn-sm rounded-pill px-4">
-                        <i class="bi bi-check2-circle me-1"></i>Submit Schedule Vote
+                        <i class="bi bi-check2-circle me-1"></i>Save My Spare Time
                     </button>
                 </div>
             </div>
@@ -185,7 +262,7 @@
                 </div>
             </div>
 
-            <!-- DRAG-TO-SELECT HEATMAP TIME GRID -->
+            <!-- DRAG-TO-SELECT PERSONAL SPARE-TIME GRID -->
             <div class="table-responsive">
                 <table class="table table-bordered table-sm text-center align-middle mb-0" id="dragGrid">
                     <thead class="table-light">
@@ -213,12 +290,12 @@
 
     <div class="col-lg-4">
         <div class="card">
-            <div class="card-header fw-bold"><i class="bi bi-stars text-warning me-2"></i>Upcoming Matching Windows</div>
+            <div class="card-header fw-bold"><i class="bi bi-stars text-warning me-2"></i>Spare-Time Overlap Windows</div>
             <ul class="list-group list-group-flush">
                 {% for s in best_slots[:10] %}
                 <li class="list-group-item bg-transparent {{ 'list-group-item-success' if s.is_unanimous else '' }}">
                     <div class="d-flex justify-content-between align-items-center">
-                        <strong>{{ s.date_display }} • {{ s.time_label }}</strong>
+                        <strong>{{ s.full_label }}</strong>
                         <span class="badge rounded-pill bg-{{ 'success' if s.is_unanimous else ('primary' if s.meets_quorum else 'secondary') }}">
                             {{ s.count }}/{{ s.total }} ({{ s.percentage }}%)
                         </span>
@@ -227,7 +304,18 @@
                     {% if s.missing_members %}
                     <small class="text-muted d-block"><i class="bi bi-dash-circle me-1"></i>Missing: {{ s.missing_members | join(', ') }}</small>
                     {% endif %}
-                    <div class="mt-2 d-flex gap-1">
+                    <div class="mt-2 d-flex flex-wrap gap-1">
+                        {% if is_leader and not project.next_meeting_label %}
+                        <form method="POST" class="d-inline">
+                            <input type="hidden" name="action" value="confirm_meeting">
+                            <input type="hidden" name="meeting_label" value="{{ s.full_label }}">
+                            <input type="hidden" name="meeting_date_iso" value="{{ s.date_iso }}">
+                            <input type="hidden" name="meeting_gcal_dates" value="{{ s.gcal_dates }}">
+                            <input type="hidden" name="meeting_attendees" value="{{ s.available_members | join(', ') }}">
+                            <input type="hidden" name="meeting_tier" value="{{ s.match_tier }}">
+                            <button class="btn btn-dark btn-sm py-0 rounded-pill">Set Meeting</button>
+                        </form>
+                        {% endif %}
                         <button type="button"
                                 class="btn btn-outline-success btn-sm py-0 rounded-pill"
                                 data-invite="{{ s.wa_invite_text }}"
@@ -235,12 +323,12 @@
                             <i class="bi bi-whatsapp me-1"></i>Copy WA
                         </button>
                         <a href="{{ s.gcal_url }}" target="_blank" class="btn btn-outline-primary btn-sm py-0 rounded-pill">
-                            <i class="bi bi-calendar-plus me-1"></i>Google Cal
+                            <i class="bi bi-calendar-plus me-1"></i>GCal
                         </a>
                     </div>
                 </li>
                 {% else %}
-                <li class="list-group-item bg-transparent text-muted py-4 text-center">No availability votes submitted yet.</li>
+                <li class="list-group-item bg-transparent text-muted py-4 text-center">No spare-time votes submitted yet.</li>
                 {% endfor %}
             </ul>
         </div>
@@ -249,6 +337,7 @@
 
 <script>
 const savedSlotsByMember = {{ member_slots | tojson }};
+const currentMemberId = "{{ current_member.id }}";
 let isDragging = false;
 let dragState = true;
 
@@ -258,9 +347,8 @@ function setCellSelected(cell, selected) {
     cell.classList.toggle('selected', selected);
 }
 
-function loadMemberSlots() {
-    const memberId = document.getElementById('memberSelect').value;
-    const activeSet = new Set(savedSlotsByMember[memberId] || []);
+function loadMySlots() {
+    const activeSet = new Set(savedSlotsByMember[currentMemberId] || []);
     document.querySelectorAll('.slot-cell').forEach(cell => {
         setCellSelected(cell, activeSet.has(cell.dataset.slot));
     });
@@ -293,7 +381,7 @@ function copyWaInvite(btn) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    loadMemberSlots();
+    loadMySlots();
 
     document.querySelectorAll('.slot-cell').forEach(cell => {
         cell.addEventListener('mousedown', (e) => {

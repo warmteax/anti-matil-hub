@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="row justify-content-center py-4">
+    <div class="col-md-7 col-lg-6 text-center">
+        <div class="card p-4 p-md-5">
+            <div class="mb-2">
+                <span class="badge rounded-pill px-3 py-2" style="background:rgba(139,92,246,0.12);color:#7c3aed;">
+                    Joining Team Workspace
+                </span>
+            </div>
+            <h2 class="fw-bold gradient-text mb-2">{{ project.name }}</h2>
+
+            <div class="my-3">
+                <button type="button"
+                        class="btn btn-light border rounded-4 px-4 py-2 font-monospace fs-4 fw-bold text-dark"
+                        data-url="{{ request.url.split('?')[0] }}"
+                        onclick="copyRoomUrl(this)">
+                    {{ formatted_code }}
+                </button>
+                <div class="small text-muted mt-1" id="copyHint">Click ID above to copy invite link</div>
+            </div>
+
+            <form method="POST" class="mt-4 text-start">
+                <label class="form-label fw-bold">Your Name:</label>
+                <div class="input-group input-group-lg">
+                    <input type="text"
+                           name="member_name"
+                           class="form-control"
+                           value="{{ prefill_name }}"
+                           placeholder="Enter your full name..."
+                           list="memberSuggestions"
+                           required
+                           autofocus>
+                    <button type="submit" class="btn btn-gradient px-4">Join Room</button>
+                </div>
+                <datalist id="memberSuggestions">
+                    {% for m in existing_members %}
+                    <option value="{{ m.name }}">
+                    {% endfor %}
+                </datalist>
+                <div class="form-text mt-2">
+                    <i class="bi bi-lock-fill text-primary me-1"></i>
+                    Your name links to your personal schedule so only you can edit your own spare time.
+                </div>
+            </form>
+
+            <div class="mt-4 pt-3 border-top">
+                <a href="/room/leave" class="small text-muted text-decoration-none">
+                    <i class="bi bi-arrow-left me-1"></i>Back to Home / Enter Different Code
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function copyRoomUrl(btn) {
+    navigator.clipboard.writeText(btn.dataset.url).then(() => {
+        document.getElementById('copyHint').textContent = 'Invite link copied to clipboard!';
+        setTimeout(() => {
+            document.getElementById('copyHint').textContent = 'Click ID above to copy invite link';
+        }, 1800);
+    });
+}
+</script>
+{% endblock %}

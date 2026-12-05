@@ -50,6 +50,7 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             room_code TEXT UNIQUE,
             name TEXT NOT NULL,
+            leader_name TEXT DEFAULT '',
             leader_email TEXT DEFAULT '',
             github_owner TEXT DEFAULT '',
             github_repo TEXT DEFAULT '',
@@ -57,7 +58,12 @@ def init_db():
             expires_at TEXT DEFAULT '',
             project_type TEXT DEFAULT 'github',
             team_pin TEXT DEFAULT '',
-            meet_link TEXT DEFAULT ''
+            meet_link TEXT DEFAULT '',
+            next_meeting_label TEXT DEFAULT '',
+            next_meeting_date TEXT DEFAULT '',
+            next_meeting_gcal_dates TEXT DEFAULT '',
+            next_meeting_attendees TEXT DEFAULT '',
+            next_meeting_tier TEXT DEFAULT ''
         )
     """)
 
@@ -107,11 +113,17 @@ def init_db():
     """)
 
     _ensure_column(cur, "projects", "room_code", "TEXT")
+    _ensure_column(cur, "projects", "leader_name", "TEXT DEFAULT ''")
     _ensure_column(cur, "projects", "leader_email", "TEXT DEFAULT ''")
     _ensure_column(cur, "projects", "expires_at", "TEXT DEFAULT ''")
     _ensure_column(cur, "projects", "project_type", "TEXT DEFAULT 'github'")
     _ensure_column(cur, "projects", "team_pin", "TEXT DEFAULT ''")
     _ensure_column(cur, "projects", "meet_link", "TEXT DEFAULT ''")
+    _ensure_column(cur, "projects", "next_meeting_label", "TEXT DEFAULT ''")
+    _ensure_column(cur, "projects", "next_meeting_date", "TEXT DEFAULT ''")
+    _ensure_column(cur, "projects", "next_meeting_gcal_dates", "TEXT DEFAULT ''")
+    _ensure_column(cur, "projects", "next_meeting_attendees", "TEXT DEFAULT ''")
+    _ensure_column(cur, "projects", "next_meeting_tier", "TEXT DEFAULT ''")
 
     _ensure_column(cur, "members", "project_id", "INTEGER DEFAULT 1")
     _ensure_column(cur, "members", "email", "TEXT DEFAULT ''")
@@ -120,7 +132,6 @@ def init_db():
     _ensure_column(cur, "availabilities", "project_id", "INTEGER DEFAULT 1")
     _ensure_column(cur, "activity_logs", "project_id", "INTEGER DEFAULT 1")
 
-    # Backfill room_code and expires_at for any legacy rooms
     rows = cur.execute("SELECT id, room_code, deadline, expires_at FROM projects").fetchall()
     for row in rows:
         code = row["room_code"] or _generate_unique_code(cur)
@@ -134,6 +145,18 @@ def init_db():
     conn.close()
 
 
+def delete_room(project_id):
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM availabilities WHERE project_id = ?", (project_id,))
+    cur.execute("DELETE FROM tasks WHERE project_id = ?", (project_id,))
+    cur.execute("DELETE FROM members WHERE project_id = ?", (project_id,))
+    cur.execute("DELETE FROM activity_logs WHERE project_id = ?", (project_id,))
+    cur.execute("DELETE FROM projects WHERE id = ?", (project_id,))
+    conn.commit()
+    conn.close()
+
+
 def cleanup_expired_rooms():
     conn = get_db()
     cur = conn.cursor()
@@ -142,18 +165,12 @@ def cleanup_expired_rooms():
         "SELECT id FROM projects WHERE expires_at != '' AND expires_at < ?",
         (today_iso,),
     ).fetchall()
-    for row in expired:
-        pid = row["id"]
-        cur.execute("DELETE FROM availabilities WHERE project_id = ?", (pid,))
-        cur.execute("DELETE FROM tasks WHERE project_id = ?", (pid,))
-        cur.execute("DELETE FROM members WHERE project_id = ?", (pid,))
-        cur.execute("DELETE FROM activity_logs WHERE project_id = ?", (pid,))
-        cur.execute("DELETE FROM projects WHERE id = ?", (pid,))
-    conn.commit()
     conn.close()
+    for row in expired:
+        delete_room(row["id"])
 
 
-def create_room(name, leader_email, deadline, project_type="github", github_owner="", github_repo="", team_pin=""):
+def create_room(name, leader_name, leader_email, deadline, project_type="github", github_owner="", github_repo="", team_pin=""):
     cleanup_expired_rooms()
     conn = get_db()
     cur = conn.cursor()
@@ -161,12 +178,19 @@ def create_room(name, leader_email, deadline, project_type="github", github_owne
     expires_at = _compute_expires_at(deadline)
     cur.execute(
         """
-        INSERT INTO projects (room_code, name, leader_email, github_owner, github_repo, deadline, expires_at, project_type, team_pin, meet_link)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '')
+        INSERT INTO projects (
+            room_code, name, leader_name, leader_email, github_owner, github_repo,
+            deadline, expires_at, project_type, team_pin, meet_link
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '')
         """,
-        (code, name, leader_email, github_owner, github_repo, deadline, expires_at, project_type, team_pin),
+        (code, name, leader_name, leader_email, github_owner, github_repo, deadline, expires_at, project_type, team_pin),
     )
     project_id = cur.lastrowid
+    cur.execute(
+        "INSERT INTO members (project_id, name, github_username, role, email, phone) VALUES (?, ?, ?, ?, ?, ?)",
+        (project_id, leader_name, "", "Team Leader", leader_email, ""),
+    )
     conn.commit()
     project = cur.execute("SELECT * FROM projects WHERE id = ?", (project_id,)).fetchone()
     conn.close()
@@ -184,24 +208,32 @@ def get_room_by_code(raw_code):
     return dict(row) if row else None
 
 
-def get_default_room():
-    cleanup_expired_rooms()
-    conn = get_db()
-    row = conn.execute("SELECT * FROM projects ORDER BY id ASC LIMIT 1").fetchone()
-    conn.close()
-    return dict(row) if row else None
-
-
-def update_project(project_id, name, leader_email, github_owner, github_repo, deadline, project_type="github", team_pin=""):
+def update_project(project_id, name, leader_name, leader_email, github_owner, github_repo, deadline, project_type="github", team_pin=""):
     expires_at = _compute_expires_at(deadline)
     conn = get_db()
     conn.execute(
         """
         UPDATE projects
-        SET name = ?, leader_email = ?, github_owner = ?, github_repo = ?, deadline = ?, expires_at = ?, project_type = ?, team_pin = ?
+        SET name = ?, leader_name = ?, leader_email = ?, github_owner = ?, github_repo = ?,
+            deadline = ?, expires_at = ?, project_type = ?, team_pin = ?
         WHERE id = ?
         """,
-        (name, leader_email, github_owner, github_repo, deadline, expires_at, project_type, team_pin, project_id),
+        (name, leader_name, leader_email, github_owner, github_repo, deadline, expires_at, project_type, team_pin, project_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+def set_confirmed_meeting(project_id, label, date_iso, gcal_dates, attendees, tier, meet_link=""):
+    conn = get_db()
+    conn.execute(
+        """
+        UPDATE projects
+        SET next_meeting_label = ?, next_meeting_date = ?, next_meeting_gcal_dates = ?,
+            next_meeting_attendees = ?, next_meeting_tier = ?, meet_link = ?
+        WHERE id = ?
+        """,
+        (label, date_iso, gcal_dates, attendees, tier, meet_link.strip(), project_id),
     )
     conn.commit()
     conn.close()
@@ -210,6 +242,23 @@ def update_project(project_id, name, leader_email, github_owner, github_repo, de
 def update_meet_link(project_id, meet_link):
     conn = get_db()
     conn.execute("UPDATE projects SET meet_link = ? WHERE id = ?", (meet_link.strip(), project_id))
+    conn.commit()
+    conn.close()
+
+
+def clear_confirmed_meeting(project_id, reset_votes=False):
+    conn = get_db()
+    conn.execute(
+        """
+        UPDATE projects
+        SET next_meeting_label = '', next_meeting_date = '', next_meeting_gcal_dates = '',
+            next_meeting_attendees = '', next_meeting_tier = '', meet_link = ''
+        WHERE id = ?
+        """,
+        (project_id,),
+    )
+    if reset_votes:
+        conn.execute("DELETE FROM availabilities WHERE project_id = ?", (project_id,))
     conn.commit()
     conn.close()
 
@@ -249,6 +298,28 @@ def get_members(project_id):
     rows = conn.execute("SELECT * FROM members WHERE project_id = ?", (project_id,)).fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+
+def get_or_create_member_by_name(project_id, name, role="Team Member", email=""):
+    clean_name = name.strip()
+    conn = get_db()
+    row = conn.execute(
+        "SELECT * FROM members WHERE project_id = ? AND LOWER(TRIM(name)) = LOWER(?)",
+        (project_id, clean_name),
+    ).fetchone()
+    if row:
+        conn.close()
+        return dict(row), False
+    cur = conn.cursor()
+    cur.execute(
+        "INSERT INTO members (project_id, name, github_username, role, email, phone) VALUES (?, ?, '', ?, ?, '')",
+        (project_id, clean_name, role, email),
+    )
+    mid = cur.lastrowid
+    conn.commit()
+    created = cur.execute("SELECT * FROM members WHERE id = ?", (mid,)).fetchone()
+    conn.close()
+    return dict(created), True
 
 
 def add_member(project_id, name, github_username, role, email="", phone=""):

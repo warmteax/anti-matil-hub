@@ -3,12 +3,15 @@ import os
 import requests
 
 
-def _github_headers():
-    headers = {"Accept": "application/vnd.github+json"}
+def _github_get(url, timeout=10):
+    base_headers = {"Accept": "application/vnd.github+json"}
     token = os.environ.get("GITHUB_TOKEN", "").strip()
     if token:
-        headers["Authorization"] = f"Bearer {token}"
-    return headers
+        auth_headers = {**base_headers, "Authorization": f"Bearer {token}"}
+        resp = requests.get(url, headers=auth_headers, timeout=timeout)
+        if resp.status_code != 401:
+            return resp
+    return requests.get(url, headers=base_headers, timeout=timeout)
 
 
 def fetch_member_contributions(owner, repo, members):
@@ -18,11 +21,11 @@ def fetch_member_contributions(owner, repo, members):
     url = f"https://api.github.com/repos/{owner}/{repo}/commits?per_page=100"
 
     try:
-        response = requests.get(url, headers=_github_headers(), timeout=10)
+        response = _github_get(url, timeout=10)
         if response.status_code == 404:
             return _empty_stats(members), f"Repository '{owner}/{repo}' not found or is private."
         if response.status_code == 403:
-            return _empty_stats(members), "GitHub API rate limit exceeded. Set GITHUB_TOKEN in WSGI or wait a few minutes."
+            return _empty_stats(members), "GitHub API rate limit exceeded. Add a valid GITHUB_TOKEN in WSGI or try again shortly."
         response.raise_for_status()
         commits = response.json()
     except requests.RequestException as exc:
@@ -105,7 +108,7 @@ def fetch_recent_commits(owner, repo, limit=5):
         return []
     url = f"https://api.github.com/repos/{owner}/{repo}/commits?per_page={limit}"
     try:
-        response = requests.get(url, headers=_github_headers(), timeout=8)
+        response = _github_get(url, timeout=8)
         if response.status_code != 200:
             return []
         items = response.json()

@@ -27,6 +27,24 @@ def get_active_project():
     return project
 
 
+def get_current_user_name(project):
+    if not project:
+        return ""
+    users_map = session.get("room_users") or {}
+    return (users_map.get(str(project["id"])) or "").strip()
+
+
+def is_current_user_leader(project):
+    if not project:
+        return False
+    leader_map = session.get("leader_rooms") or {}
+    if leader_map.get(str(project["id"])):
+        return True
+    uname = get_current_user_name(project).lower()
+    lname = (project.get("leader_name") or "").strip().lower()
+    return bool(uname and lname and uname == lname)
+
+
 def get_effective_pin(project):
     return ((project or {}).get("team_pin") or os.environ.get("TEAM_PIN") or "").strip()
 
@@ -85,6 +103,37 @@ def build_member_reminders(members, tasks, project_name):
     return reminders
 
 
+def build_gcal_and_meet_links(project, label, gcal_dates, attendees_str, tier):
+    leader_email = (project.get("leader_email") or "").strip()
+    members = models.get_members(project["id"])
+    guest_emails = ",".join(m["email"] for m in members if m.get("email"))
+    meet_part = f"\nGoogle Meet: {project['meet_link']}" if project.get("meet_link") else ""
+
+    wa_text = (
+        f"Halo tim *{project['name']}*! Jadwal rapat berikutnya ({tier}): "
+        f"*{label}* (Peserta: {attendees_str}).{meet_part}"
+    )
+    gcal_title = quote(f"Team Sync: {project['name']}")
+    gcal_details = quote(
+        f"Confirmed via Anti-Matil Hub ({tier}).\n"
+        f"Host Leader: {leader_email or 'Team Leader'}\n"
+        f"Participants: {attendees_str}"
+    )
+    auth_param = f"&authuser={quote(leader_email)}" if leader_email else ""
+    add_param = f"&add={quote(guest_emails)}" if guest_emails else ""
+    gcal_url = (
+        f"https://calendar.google.com/calendar/render?action=TEMPLATE"
+        f"&text={gcal_title}&dates={gcal_dates}&details={gcal_details}"
+        f"{auth_param}{add_param}"
+    )
+    instant_meet_url = (
+        f"https://meet.google.com/new?authuser={quote(leader_email)}"
+        if leader_email
+        else "https://meet.google.com/new"
+    )
+    return wa_text, gcal_url, instant_meet_url
+
+
 @app.context_processor
 def inject_room_context():
     project = get_active_project()
@@ -92,18 +141,17 @@ def inject_room_context():
     return {
         "active_project": project,
         "formatted_room_code": formatted_code,
+        "current_user_name": get_current_user_name(project),
+        "is_leader": is_current_user_leader(project),
     }
 
 
 @app.route("/")
 def landing():
     active_project = get_active_project()
-    default_room = models.get_default_room()
     return render_template(
         "landing.html",
         active_project=active_project,
-        default_room=default_room,
-        default_room_formatted=models.format_room_code(default_room["room_code"]) if default_room else "",
         today_str=date.today().isoformat(),
     )
 
@@ -111,6 +159,7 @@ def landing():
 @app.route("/room/create", methods=["POST"])
 def create_room():
     name = request.form.get("name", "").strip()
+    leader_name = request.form.get("leader_name", "").strip()
     leader_email = request.form.get("leader_email", "").strip()
     deadline = request.form.get("deadline", "").strip()
     project_type = request.form.get("project_type", "github")
@@ -119,12 +168,13 @@ def create_room():
     )
     team_pin = request.form.get("team_pin", "").strip()
 
-    if not name or not leader_email or not deadline:
-        flash("Project title, leader email, and deadline are required.", "danger")
+    if not name or not leader_name or not leader_email or not deadline:
+        flash("Project title, leader name, leader email, and deadline are required.", "danger")
         return redirect(url_for("landing"))
 
     project = models.create_room(
         name=name,
+        leader_name=leader_name,
         leader_email=leader_email,
         deadline=deadline,
         project_type=project_type,
@@ -132,18 +182,28 @@ def create_room():
         github_repo=repo,
         team_pin=team_pin,
     )
+    pid_str = str(project["id"])
     session["room_code"] = project["room_code"]
+
+    users_map = session.get("room_users") or {}
+    users_map[pid_str] = leader_name
+    session["room_users"] = users_map
+
+    leader_map = session.get("leader_rooms") or {}
+    leader_map[pid_str] = True
+    session["leader_rooms"] = leader_map
+
     if team_pin:
         unlocked_map = session.get("unlocked_rooms") or {}
-        unlocked_map[str(project["id"])] = team_pin
+        unlocked_map[pid_str] = team_pin
         session["unlocked_rooms"] = unlocked_map
 
     models.log_activity(
         project["id"],
-        f"Room created by {leader_email} (expires {project['expires_at']})",
+        f"Room created by {leader_name} ({leader_email}) • expires {project['expires_at']}",
     )
     flash(
-        f"Session created! Share Room Code {models.format_room_code(project['room_code'])} with your team.",
+        f"Room created! Share code {models.format_room_code(project['room_code'])} with your teammates.",
         "success",
     )
     return redirect(url_for("dashboard"))
@@ -158,15 +218,108 @@ def join_room_post():
     return redirect(url_for("join_room_code", code=raw))
 
 
-@app.route("/join/<code>")
+@app.route("/join/<code>", methods=["GET", "POST"])
 def join_room_code(code):
     project = models.get_room_by_code(code)
     if not project:
         flash("Room code not found or this session has expired (past Deadline + 14 days).", "danger")
         return redirect(url_for("landing"))
-    session["room_code"] = project["room_code"]
-    flash(f"Joined team room: {project['name']} ({models.format_room_code(project['room_code'])})", "success")
-    return redirect(url_for("dashboard"))
+
+    pid = project["id"]
+    pid_str = str(pid)
+
+    if request.method == "POST":
+        entered_name = request.form.get("member_name", "").strip()
+        if not entered_name:
+            flash("Please enter your name before joining the room.", "warning")
+            return redirect(url_for("join_room_code", code=project["room_code"]))
+
+        member, created = models.get_or_create_member_by_name(pid, entered_name)
+        session["room_code"] = project["room_code"]
+
+        users_map = session.get("room_users") or {}
+        users_map[pid_str] = member["name"]
+        session["room_users"] = users_map
+
+        lname = (project.get("leader_name") or "").strip().lower()
+        if lname and member["name"].strip().lower() == lname:
+            leader_map = session.get("leader_rooms") or {}
+            leader_map[pid_str] = True
+            session["leader_rooms"] = leader_map
+
+        if created:
+            models.log_activity(pid, f"{member['name']} joined the room")
+        flash(f"Welcome, {member['name']}! Entered room {project['name']}.", "success")
+        return redirect(url_for("dashboard"))
+
+    # If user already registered their name in this room and didn't request name switch, enter directly
+    existing_name = (session.get("room_users") or {}).get(pid_str)
+    if existing_name and not request.args.get("switch_name"):
+        session["room_code"] = project["room_code"]
+        return redirect(url_for("dashboard"))
+
+    members = models.get_members(pid)
+    return render_template(
+        "join_room.html",
+        project=project,
+        formatted_code=models.format_room_code(project["room_code"]),
+        existing_members=members,
+        prefill_name=existing_name or "",
+    )
+
+
+@app.route("/room/verify-leader", methods=["POST"])
+def verify_leader():
+    project = get_active_project()
+    if not project:
+        return redirect(url_for("landing"))
+    entered_email = request.form.get("leader_email", "").strip().lower()
+    actual_email = (project.get("leader_email") or "").strip().lower()
+    if actual_email and entered_email == actual_email:
+        leader_map = session.get("leader_rooms") or {}
+        leader_map[str(project["id"])] = True
+        session["leader_rooms"] = leader_map
+        flash("Leader status verified for this session.", "success")
+    else:
+        flash("Email does not match the registered Team Leader email.", "danger")
+    return redirect(request.referrer or url_for("dashboard"))
+
+
+@app.route("/room/close", methods=["POST"])
+def close_room():
+    project = get_active_project()
+    if not project:
+        return redirect(url_for("landing"))
+
+    confirm_email = request.form.get("confirm_leader_email", "").strip().lower()
+    confirm_code = "".join(ch for ch in request.form.get("confirm_room_code", "") if ch.isdigit())
+    check_1 = request.form.get("confirm_check_1")
+    check_2 = request.form.get("confirm_check_2")
+    reason = request.form.get("close_reason", "").strip()
+
+    actual_email = (project.get("leader_email") or "").strip().lower()
+    if not actual_email or confirm_email != actual_email:
+        flash("Room closure aborted: Leader email did not match.", "danger")
+        return redirect(url_for("dashboard"))
+
+    if confirm_code != project["room_code"]:
+        flash("Room closure aborted: 9-digit Room Code did not match.", "danger")
+        return redirect(url_for("dashboard"))
+
+    if check_1 != "yes" or check_2 != "yes" or not reason:
+        flash("Room closure aborted: Please answer all confirmation questions.", "warning")
+        return redirect(url_for("dashboard"))
+
+    pid_str = str(project["id"])
+    models.delete_room(project["id"])
+    session.pop("room_code", None)
+    for key in ("room_users", "leader_rooms", "unlocked_rooms"):
+        d = session.get(key) or {}
+        d.pop(pid_str, None)
+        session[key] = d
+
+    flash(f"Room '{project['name']}' has been permanently closed.", "info")
+    return redirect(url_for("landing"))
 
 
 @app.route("/room/leave")
@@ -208,10 +361,13 @@ def dashboard():
     project = get_active_project()
     if not project:
         return redirect(url_for("landing"))
+    if not get_current_user_name(project):
+        return redirect(url_for("join_room_code", code=project["room_code"]))
 
     pid = project["id"]
     members = models.get_members(pid)
     tasks = models.get_tasks(pid)
+    availabilities = models.get_availabilities(pid)
     is_github_project = (project.get("project_type") or "github") == "github"
     pin_enabled = bool(get_effective_pin(project))
     unlocked = is_team_unlocked(project)
@@ -327,6 +483,7 @@ def dashboard():
         "at_risk_count": at_risk_count,
     }
 
+    vote_summary = schedule_matcher.evaluate_meeting_vote(members, availabilities)
     reminders = build_member_reminders(members, tasks, project["name"])
     activities = models.get_recent_activities(pid, limit=6)
     join_url = url_for("join_room_code", code=project["room_code"], _external=True)
@@ -348,6 +505,7 @@ def dashboard():
         commit_counts=primary_series,
         task_weights=task_weights,
         kpis=kpis,
+        vote_summary=vote_summary,
         reminders=reminders,
     )
 
@@ -446,10 +604,12 @@ def setup():
             request.form.get("github_owner", ""), request.form.get("github_repo", "")
         )
         new_pin = request.form.get("team_pin", "").strip()
+        leader_name = request.form.get("leader_name", project.get("leader_name", "")).strip()
         leader_email = request.form.get("leader_email", "").strip()
         models.update_project(
             pid,
             request.form["name"].strip(),
+            leader_name,
             leader_email,
             owner,
             repo,
@@ -489,7 +649,7 @@ def setup():
             request.form.get("email", "").strip(),
             request.form.get("phone", "").strip(),
         )
-        models.log_activity(pid, f"Updated profile for {name}")
+        models.log_activity(pid, f"Updated role/profile for {name}")
         flash(f"Updated team member: {name}.", "success")
     elif action == "delete_member":
         models.delete_member(pid, int(request.form["member_id"]))
@@ -503,6 +663,8 @@ def tasks():
     project = get_active_project()
     if not project:
         return redirect(url_for("landing"))
+    if not get_current_user_name(project):
+        return redirect(url_for("join_room_code", code=project["room_code"]))
 
     pid = project["id"]
     unlocked = is_team_unlocked(project)
@@ -576,9 +738,15 @@ def schedule():
     if not project:
         return redirect(url_for("landing"))
 
+    user_name = get_current_user_name(project)
+    if not user_name:
+        return redirect(url_for("join_room_code", code=project["room_code"]))
+
     pid = project["id"]
     unlocked = is_team_unlocked(project)
+    current_member, _ = models.get_or_create_member_by_name(pid, user_name)
     members = models.get_members(pid)
+    leader = is_current_user_leader(project)
 
     if request.method == "POST":
         if not unlocked:
@@ -586,23 +754,53 @@ def schedule():
             return redirect(url_for("schedule"))
 
         action = request.form.get("action", "vote")
+
+        if action == "confirm_meeting":
+            if not leader:
+                flash("Only the Team Leader can lock in the official next meeting.", "danger")
+                return redirect(url_for("schedule"))
+            label = request.form.get("meeting_label", "").strip()
+            date_iso = request.form.get("meeting_date_iso", "").strip()
+            gcal_dates = request.form.get("meeting_gcal_dates", "").strip()
+            attendees = request.form.get("meeting_attendees", "").strip()
+            tier = request.form.get("meeting_tier", "").strip()
+            meet_link = request.form.get("meet_link", project.get("meet_link", "")).strip()
+            if label:
+                models.set_confirmed_meeting(pid, label, date_iso, gcal_dates, attendees, tier, meet_link)
+                models.log_activity(pid, f"Leader scheduled next meeting: {label}")
+                flash(f"Next meeting confirmed for {label}!", "success")
+            return redirect(url_for("schedule"))
+
+        if action == "complete_meeting":
+            if not leader:
+                flash("Only the Team Leader can mark a meeting as conducted.", "danger")
+                return redirect(url_for("schedule"))
+            prev_label = project.get("next_meeting_label") or "team meeting"
+            reset_votes = request.form.get("reset_votes") == "yes"
+            models.clear_confirmed_meeting(pid, reset_votes=reset_votes)
+            models.log_activity(pid, f"Completed meeting ({prev_label})")
+            flash("Meeting marked as conducted! You can schedule the next one from member spare time when ready.", "success")
+            return redirect(url_for("schedule"))
+
         if action == "save_meet_link":
+            if not leader:
+                flash("Only the Team Leader can update the Google Meet link.", "danger")
+                return redirect(url_for("schedule"))
             meet_url = request.form.get("meet_link", "").strip()
             models.update_meet_link(pid, meet_url)
-            models.log_activity(pid, "Updated Google Meet link for next team sync")
+            models.log_activity(pid, "Leader updated Google Meet link")
             flash("Google Meet link saved for the whole team!", "success")
             return redirect(url_for("schedule"))
 
-        member_id = int(request.form["member_id"])
+        # Strict personal schedule ownership: always saves to current_member["id"]
         raw_slots = request.form.getlist("slots")
         parsed_slots = []
         for item in raw_slots:
             day, hour_str = item.split("-")
             parsed_slots.append((day, int(hour_str)))
-        models.replace_member_availability(pid, member_id, parsed_slots)
-        member_name = next((m["name"] for m in members if m["id"] == member_id), "Member")
-        models.log_activity(pid, f"{member_name} voted on meeting schedule ({len(parsed_slots)} slots)")
-        flash(f"Schedule vote saved for {member_name}!", "success")
+        models.replace_member_availability(pid, current_member["id"], parsed_slots)
+        models.log_activity(pid, f"{current_member['name']} updated their spare time ({len(parsed_slots)} slots)")
+        flash(f"Your spare time schedule ({current_member['name']}) has been saved!", "success")
         return redirect(url_for("schedule"))
 
     availabilities = models.get_availabilities(pid)
@@ -610,46 +808,40 @@ def schedule():
     best_slots = vote_summary["best_slots"]
     recommended = vote_summary["recommended_meeting"]
 
-    leader_email = (project.get("leader_email") or "").strip()
-    guest_emails = ",".join(m["email"] for m in members if m.get("email"))
-
-    def enrich_meeting_links(slot_obj):
+    def enrich_slot(slot_obj):
         if not slot_obj:
             return None
-        meet_part = f"\nGoogle Meet: {project['meet_link']}" if project.get("meet_link") else ""
-        wa_text = (
-            f"Halo tim *{project['name']}*! Jadwal rapat berikutnya ({slot_obj['match_tier']}): "
-            f"*{slot_obj['date_display']} ({slot_obj['time_label']})* "
-            f"({slot_obj['count']}/{slot_obj['total']} anggota: {', '.join(slot_obj['available_members'])})."
-            f"{meet_part}"
-        )
-        gcal_title = quote(f"Team Sync: {project['name']}")
-        gcal_details = quote(
-            f"Confirmed via Anti-Matil Hub ({slot_obj['match_tier']}).\n"
-            f"Host Leader: {leader_email or 'Team Leader'}\n"
-            f"Participants: {', '.join(slot_obj['available_members'])}"
-        )
-        auth_param = f"&authuser={quote(leader_email)}" if leader_email else ""
-        add_param = f"&add={quote(guest_emails)}" if guest_emails else ""
-        gcal_url = (
-            f"https://calendar.google.com/calendar/render?action=TEMPLATE"
-            f"&text={gcal_title}&dates={slot_obj['gcal_dates']}&details={gcal_details}"
-            f"{auth_param}{add_param}"
-        )
-        instant_meet_url = (
-            f"https://meet.google.com/new?authuser={quote(leader_email)}"
-            if leader_email
-            else "https://meet.google.com/new"
+        wa_text, gcal_url, instant_meet_url = build_gcal_and_meet_links(
+            project,
+            slot_obj["full_label"],
+            slot_obj["gcal_dates"],
+            ", ".join(slot_obj["available_members"]),
+            slot_obj.get("match_tier", ""),
         )
         slot_obj["wa_invite_text"] = wa_text
         slot_obj["gcal_url"] = gcal_url
         slot_obj["instant_meet_url"] = instant_meet_url
         return slot_obj
 
-    recommended = enrich_meeting_links(recommended)
+    recommended = enrich_slot(recommended)
     for s in best_slots[:12]:
         s["match_tier"] = "100% Unanimous" if s["is_unanimous"] else ("75%+ Quorum" if s["meets_quorum"] else "Partial")
-        enrich_meeting_links(s)
+        enrich_slot(s)
+
+    confirmed_links = None
+    if project.get("next_meeting_label"):
+        wa_text, gcal_url, instant_meet_url = build_gcal_and_meet_links(
+            project,
+            project["next_meeting_label"],
+            project.get("next_meeting_gcal_dates", ""),
+            project.get("next_meeting_attendees", ""),
+            project.get("next_meeting_tier", "Scheduled"),
+        )
+        confirmed_links = {
+            "wa_invite_text": wa_text,
+            "gcal_url": gcal_url,
+            "instant_meet_url": instant_meet_url,
+        }
 
     member_slots = {str(m["id"]): [] for m in members}
     for row in availabilities:
@@ -661,10 +853,12 @@ def schedule():
         "schedule.html",
         project=project,
         members=members,
+        current_member=current_member,
         days=schedule_matcher.DAYS,
         hours=schedule_matcher.HOURS,
         best_slots=best_slots,
         recommended=recommended,
+        confirmed_links=confirmed_links,
         vote_summary=vote_summary,
         member_slots=member_slots,
         unlocked=unlocked,

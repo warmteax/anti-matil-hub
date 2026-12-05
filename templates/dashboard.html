@@ -16,9 +16,9 @@
                 {% endif %}
             </div>
             <div class="text-muted small d-flex flex-wrap align-items-center gap-3 mt-2">
-                <span><i class="bi bi-person-badge text-primary me-1"></i>Leader: <strong>{{ project.leader_email or 'Not set' }}</strong></span>
+                <span><i class="bi bi-person-badge text-primary me-1"></i>Leader: <strong>{{ project.leader_name or 'Leader' }}</strong> ({{ project.leader_email or 'Not set' }})</span>
                 <span><i class="bi bi-calendar-event text-danger me-1"></i>Deadline: <strong>{{ project.deadline }}</strong></span>
-                <span><i class="bi bi-hourglass text-secondary me-1"></i>Room Valid Until: <strong>{{ project.expires_at }}</strong></span>
+                <span><i class="bi bi-hourglass text-secondary me-1"></i>Valid Until: <strong>{{ project.expires_at }}</strong></span>
                 {% if is_github_project and project.github_owner and project.github_repo %}
                 <span>
                     <i class="bi bi-github me-1"></i>
@@ -42,10 +42,50 @@
             </form>
             {% endif %}
             <button type="button" class="btn btn-gradient btn-sm rounded-pill px-3" data-invite="{{ join_url }}" onclick="copyInviteLink(this)">
-                <i class="bi bi-share-fill me-1"></i>Copy Room Link ({{ formatted_room_code }})
+                <i class="bi bi-share-fill me-1"></i>Copy Invite ({{ formatted_room_code }})
             </button>
             <a href="/export/json" class="btn btn-outline-dark btn-sm rounded-pill px-3">
                 <i class="bi bi-download me-1"></i>Backup
+            </a>
+            <button type="button" class="btn btn-outline-danger btn-sm rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#closeRoomModal">
+                <i class="bi bi-x-octagon me-1"></i>Close Room
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- NEXT MEETING BANNER ON DASHBOARD -->
+<div class="card p-3 mb-4" style="background:linear-gradient(135deg,rgba(139,92,246,0.09),rgba(236,72,153,0.09));border:1.5px solid rgba(139,92,246,0.28);">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            {% if project.next_meeting_label %}
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="badge rounded-pill bg-success"><i class="bi bi-calendar-check-fill me-1"></i>Confirmed Next Team Meeting</span>
+                {% if project.next_meeting_tier %}<span class="badge rounded-pill bg-dark">{{ project.next_meeting_tier }}</span>{% endif %}
+            </div>
+            <h5 class="fw-bold mb-1">{{ project.next_meeting_label }}</h5>
+            <small class="text-dark">
+                <strong>Participants:</strong> {{ project.next_meeting_attendees or 'All Team Members' }}
+            </small>
+            {% else %}
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <span class="badge rounded-pill bg-primary"><i class="bi bi-clock-history me-1"></i>Next Meeting Not Set Yet</span>
+                <span class="badge rounded-pill bg-light text-dark border">Votes: {{ vote_summary.voted_members|length }}/{{ members|length }}</span>
+            </div>
+            <div class="small text-muted">
+                Members are voting on spare time. Once ready, the Leader sets the next meeting from <strong>Schedule & Meet</strong>.
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+            {% if project.next_meeting_label and project.meet_link %}
+            <a href="{{ project.meet_link }}" target="_blank" class="btn btn-success btn-sm rounded-pill px-4 fw-semibold">
+                <i class="bi bi-camera-video-fill me-1"></i>Join Google Meet
+            </a>
+            {% endif %}
+            <a href="/schedule" class="btn btn-outline-primary btn-sm rounded-pill px-3">
+                <i class="bi bi-calendar2-week me-1"></i>{{ 'Manage Meeting' if project.next_meeting_label else 'Vote Spare Time' }}
             </a>
         </div>
     </div>
@@ -119,7 +159,7 @@
     <div class="col-lg-7">
         <div class="card h-100">
             <div class="card-header fw-bold d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-people-fill text-primary me-2"></i>Team Accountability & Hybrid Fairness</span>
+                <span><i class="bi bi-people-fill text-primary me-2"></i>Team Roles, Jobdesks & Hybrid Fairness</span>
                 <span class="badge rounded-pill bg-light text-dark border">{{ github_stats|length }} Members</span>
             </div>
             <div class="card-body">
@@ -127,7 +167,7 @@
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light">
                             <tr>
-                                <th>Member</th>
+                                <th>Member & Role</th>
                                 <th>{{ 'Commits / Done' if is_github_project else 'Done Tasks' }}</th>
                                 <th>Fairness</th>
                                 <th>Status</th>
@@ -174,7 +214,7 @@
                                         {% endif %}
                                         <button type="button"
                                                 class="btn btn-outline-secondary btn-sm py-0 rounded-pill"
-                                                title="Edit Member"
+                                                title="Edit Role / Jobdesk"
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#editMemberModal"
                                                 data-id="{{ g.id }}"
@@ -269,20 +309,26 @@
                             <input type="hidden" name="action" value="update_project">
                             <div class="row g-2 mb-2">
                                 <div class="col-6">
-                                    <label class="form-label small text-muted mb-1">Project Type</label>
-                                    <select class="form-select form-select-sm" name="project_type">
-                                        <option value="github" {{ 'selected' if is_github_project else '' }}>GitHub Repo</option>
-                                        <option value="general" {{ 'selected' if not is_github_project else '' }}>General Project</option>
-                                    </select>
+                                    <label class="form-label small text-muted mb-1">Leader Name</label>
+                                    <input class="form-control form-control-sm" name="leader_name" value="{{ project.leader_name or '' }}" required>
                                 </div>
                                 <div class="col-6">
                                     <label class="form-label small text-muted mb-1">Leader Email (Meet Host)</label>
                                     <input type="email" class="form-control form-control-sm" name="leader_email" value="{{ project.leader_email or '' }}" required>
                                 </div>
                             </div>
-                            <div class="mb-2">
-                                <label class="form-label small text-muted mb-1">Project Title</label>
-                                <input class="form-control form-control-sm" name="name" value="{{ project.name }}" required>
+                            <div class="row g-2 mb-2">
+                                <div class="col-7">
+                                    <label class="form-label small text-muted mb-1">Project Title</label>
+                                    <input class="form-control form-control-sm" name="name" value="{{ project.name }}" required>
+                                </div>
+                                <div class="col-5">
+                                    <label class="form-label small text-muted mb-1">Mode</label>
+                                    <select class="form-select form-select-sm" name="project_type">
+                                        <option value="github" {{ 'selected' if is_github_project else '' }}>GitHub</option>
+                                        <option value="general" {{ 'selected' if not is_github_project else '' }}>General</option>
+                                    </select>
+                                </div>
                             </div>
                             <div class="row g-2 mb-2">
                                 <div class="col">
@@ -349,12 +395,12 @@
     </div>
 </div>
 
-<!-- EDIT MEMBER MODAL -->
+<!-- EDIT MEMBER / ROLE MODAL (AVAILABLE TO ALL TEAMMATES) -->
 <div class="modal fade" id="editMemberModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <form method="POST" action="/setup" class="modal-content rounded-4 border-0 shadow">
             <div class="modal-header border-0">
-                <h5 class="modal-title fw-bold">Edit Team Member</h5>
+                <h5 class="modal-title fw-bold">Edit Member Role & Jobdesk</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -386,6 +432,67 @@
             <div class="modal-footer border-0">
                 <button type="button" class="btn btn-light btn-sm rounded-pill" data-bs-dismiss="modal">Cancel</button>
                 <button type="submit" class="btn btn-gradient btn-sm rounded-pill px-4">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- SAFE MULTI-QUESTION CLOSE ROOM MODAL (LEADER ONLY) -->
+<div class="modal fade" id="closeRoomModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="/room/close" class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0 bg-danger bg-opacity-10 rounded-top-4">
+                <h5 class="modal-title fw-bold text-danger">
+                    <i class="bi bi-exclamation-octagon-fill me-2"></i>Close Team Room (Leader Verification)
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p class="small text-muted mb-3">
+                    To prevent accidental deletion, answer all 4 verification checks below before permanently closing <strong>{{ project.name }}</strong>.
+                </p>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">1. Verify Team Leader Email *</label>
+                    <input type="email" name="confirm_leader_email" class="form-control form-control-sm" placeholder="Enter leader's registered email" required>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">2. Why are you closing this room? *</label>
+                    <select name="close_reason" class="form-select form-select-sm" required>
+                        <option value="">-- Select a reason --</option>
+                        <option value="Project completed and submitted">Project completed and submitted</option>
+                        <option value="Moving to a new room code">Moving to a new room code</option>
+                        <option value="Duplicate or test room">Duplicate or test room</option>
+                    </select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">3. Type the 9-digit Room Code (<span class="font-monospace text-danger">{{ project.room_code }}</span>) to confirm *</label>
+                    <input type="text" name="confirm_room_code" class="form-control form-control-sm font-monospace" placeholder="Type {{ project.room_code }}" required>
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label small fw-bold">4. Final Safeguard Confirmations *</label>
+                    <div class="form-check small mb-1">
+                        <input class="form-check-input" type="checkbox" name="confirm_check_1" value="yes" id="chkClose1" required>
+                        <label class="form-check-label" for="chkClose1">
+                            I have confirmed with my team (or exported a JSON backup) before closing.
+                        </label>
+                    </div>
+                    <div class="form-check small">
+                        <input class="form-check-input" type="checkbox" name="confirm_check_2" value="yes" id="chkClose2" required>
+                        <label class="form-check-label" for="chkClose2">
+                            I understand this room and all tasks/schedules will be permanently deleted.
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light btn-sm rounded-pill" data-bs-dismiss="modal">Keep Room Open</button>
+                <button type="submit" class="btn btn-danger btn-sm rounded-pill px-4 fw-semibold">
+                    Permanently Close Room
+                </button>
             </div>
         </form>
     </div>

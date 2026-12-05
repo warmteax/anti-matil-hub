@@ -28,7 +28,7 @@
 <div class="row justify-content-center py-4">
     <div class="col-lg-8 text-center">
         <span class="badge rounded-pill px-3 py-2 mb-3" style="background:rgba(139,92,246,0.12);color:#7c3aed;">
-            <i class="bi bi-sparkles me-1"></i>Team Rooms • Auto Meeting Vote • Google Meet Sync
+            <i class="bi bi-shield-lock-fill me-1"></i>Private Team Rooms • Personal Schedule Voting • Google Meet Sync
         </span>
         <h1 class="hero-title gradient-text mb-2">Anti-Matil Hub</h1>
         <p class="text-muted fs-5 mb-4">
@@ -39,7 +39,7 @@
         <div class="card p-3 mb-4 border-primary bg-white">
             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                 <div class="text-start">
-                    <span class="badge bg-success me-1">Active Session</span>
+                    <span class="badge bg-success me-1">Your Current Session</span>
                     <strong>{{ active_project.name }}</strong>
                     <span class="text-muted small ms-2 font-monospace">({{ formatted_room_code }})</span>
                 </div>
@@ -50,7 +50,7 @@
         </div>
         {% endif %}
 
-        <!-- WORDLEOFF-STYLE DUAL SESSION PORTAL -->
+        <!-- PRIVATE SESSION PORTAL (NO PUBLIC ROOM LIST) -->
         <div class="card p-4 p-md-5 mb-4">
             <p class="fw-semibold text-secondary mb-3">You can either</p>
             <div>
@@ -62,7 +62,7 @@
                 </button>
             </div>
             <div class="small text-muted mt-2">
-                Sessions stay active automatically until <strong>Deadline + 14 days</strong>
+                Sessions remain private & active until <strong>Deadline + 14 days</strong>
             </div>
 
             <div class="my-4 d-flex align-items-center justify-content-center gap-3">
@@ -81,15 +81,6 @@
                     Join
                 </button>
             </form>
-
-            {% if default_room and not active_project %}
-            <div class="mt-4 pt-3 border-top">
-                <small class="text-muted">
-                    Existing room on server: <strong>{{ default_room.name }}</strong>
-                    (<a href="/join/{{ default_room.room_code }}" class="fw-semibold text-decoration-none font-monospace">{{ default_room_formatted }}</a>)
-                </small>
-            </div>
-            {% endif %}
         </div>
     </div>
 </div>
@@ -99,7 +90,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <form method="POST" action="/room/create" class="modal-content rounded-4 border-0 shadow">
             <div class="modal-header border-0 pb-0">
-                <h5 class="modal-title fw-bold gradient-text">Create New Team Session</h5>
+                <h5 class="modal-title fw-bold gradient-text">Create New Private Team Session</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
@@ -107,9 +98,15 @@
                     <label class="form-label small fw-semibold">Project Title *</label>
                     <input class="form-control" name="name" placeholder="e.g. DDP1 Final Project - Group 4" required>
                 </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-semibold">Team Leader Email * <span class="text-muted fw-normal">(for Google Meet host)</span></label>
-                    <input type="email" class="form-control" name="leader_email" placeholder="leader@gmail.com" required>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Your Name (Team Leader) *</label>
+                        <input class="form-control" name="leader_name" placeholder="e.g. Albert" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Leader Email (Meet Host) *</label>
+                        <input type="email" class="form-control" name="leader_email" placeholder="leader@gmail.com" required>
+                    </div>
                 </div>
                 <div class="row g-2 mb-3">
                     <div class="col-6">
@@ -135,12 +132,12 @@
                     </div>
                 </div>
                 <div class="mb-2">
-                    <label class="form-label small text-muted">Team Edit PIN (Optional)</label>
-                    <input class="form-control form-control-sm" name="team_pin" placeholder="Leave blank so teammates can edit freely">
+                    <label class="form-label small text-muted">Extra Team Edit PIN (Optional)</label>
+                    <input class="form-control form-control-sm" name="team_pin" placeholder="Leave blank so teammates can edit roles & tasks">
                 </div>
                 <div class="alert alert-light border small mb-0 mt-3">
                     <i class="bi bi-clock-history text-primary me-1"></i>
-                    Room stays active until <strong>Deadline + 14 days</strong>.
+                    Room stays active until <strong>Deadline + 14 days</strong>. Only people with your 9-digit code can enter.
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0">
