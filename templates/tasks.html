@@ -1,13 +1,16 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-3">
     <div>
-        <h3 class="fw-bold mb-0">Task & Workload Balancer</h3>
-        <small class="text-muted">Assign jobdesks, edit task details, and nudge teammates via WhatsApp or Email.</small>
+        <h3 class="fw-bold mb-0 gradient-text">Task & Workload Balancer</h3>
+        <small class="text-muted">Assign jobdesks, track sprint progress, and nudge teammates via WhatsApp or Email.</small>
     </div>
-    <div class="text-end" style="min-width: 200px;">
-        <div class="small fw-semibold mb-1">Sprint Completion: {{ completion_pct }}%</div>
-        <div class="progress" style="height: 8px;">
+    <div class="card px-3 py-2" style="min-width: 230px;">
+        <div class="d-flex justify-content-between small fw-semibold mb-1">
+            <span>Sprint Completion</span>
+            <span class="text-success">{{ completion_pct }}%</span>
+        </div>
+        <div class="progress rounded-pill" style="height: 8px;">
             <div class="progress-bar bg-success" style="width: {{ completion_pct }}%;"></div>
         </div>
     </div>
@@ -18,7 +21,7 @@
     {% for w in workload_stats %}
     {% set rem = reminders.get(w.id, {}) %}
     <div class="col-sm-6 col-md-3">
-        <div class="card h-100 p-3">
+        <div class="card kpi-card h-100 p-3">
             <div class="d-flex justify-content-between align-items-center">
                 <strong class="text-truncate">{{ w.name }}</strong>
                 <span class="badge rounded-pill bg-{{ 'danger' if w.status == 'Overloaded' else ('warning text-dark' if w.status == 'Under-contributing' else 'success') }}">
@@ -34,13 +37,13 @@
             {% if rem.has_phone or rem.has_email %}
             <div class="mt-2 pt-2 border-top d-flex gap-1">
                 {% if rem.has_phone %}
-                <a href="{{ rem.wa_url }}" target="_blank" class="btn btn-outline-success btn-sm py-0 flex-fill">
+                <a href="{{ rem.wa_url }}" target="_blank" class="btn btn-outline-success btn-sm py-0 rounded-pill flex-fill">
                     <i class="bi bi-whatsapp me-1"></i>Nudge WA
                 </a>
                 {% endif %}
                 {% if rem.has_email %}
                 <form method="POST" action="/remind/{{ w.id }}" class="flex-fill">
-                    <button class="btn btn-outline-primary btn-sm py-0 w-100">
+                    <button class="btn btn-outline-primary btn-sm py-0 rounded-pill w-100">
                         <i class="bi bi-envelope me-1"></i>Email
                     </button>
                 </form>
@@ -72,7 +75,7 @@
                 </select>
             </div>
             <div class="col-md-2"><input type="date" class="form-control" name="due_date" value="{{ today_str }}" required></div>
-            <div class="col-md-1"><button class="btn btn-primary w-100">Add</button></div>
+            <div class="col-md-1"><button class="btn btn-gradient rounded-pill w-100">Add</button></div>
         </form>
     </div>
 </div>
@@ -89,7 +92,7 @@
                 <tr class="{{ 'table-danger' if is_overdue else '' }}">
                     <td class="fw-medium">{{ t.title }}</td>
                     <td>{{ t.assignee_name or 'Unassigned' }}</td>
-                    <td><span class="badge bg-secondary">{{ t.weight }} pts</span></td>
+                    <td><span class="badge rounded-pill bg-secondary">{{ t.weight }} pts</span></td>
                     <td>
                         {{ t.due_date }}
                         {% if is_overdue %}<span class="badge bg-danger ms-1">Overdue</span>{% endif %}
@@ -99,14 +102,14 @@
                             <input type="hidden" name="action" value="status">
                             <input type="hidden" name="task_id" value="{{ t.id }}">
                             {% for st in ['Todo', 'Doing', 'Done'] %}
-                            <button name="status" value="{{ st }}" class="btn btn-sm btn-{{ 'success' if t.status == st else 'outline-secondary' }}">{{ st }}</button>
+                            <button name="status" value="{{ st }}" class="btn btn-sm rounded-pill btn-{{ 'success' if t.status == st else 'outline-secondary' }}">{{ st }}</button>
                             {% endfor %}
                         </form>
                     </td>
                     <td>
                         <div class="d-flex gap-1">
                             <button type="button"
-                                    class="btn btn-sm btn-outline-secondary"
+                                    class="btn btn-sm btn-outline-secondary rounded-pill"
                                     title="Edit Task"
                                     data-bs-toggle="modal"
                                     data-bs-target="#editTaskModal"
@@ -121,7 +124,7 @@
                             <form method="POST" class="d-inline" onsubmit="return confirm('Delete this task?')">
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="task_id" value="{{ t.id }}">
-                                <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                                <button class="btn btn-sm btn-outline-danger rounded-pill"><i class="bi bi-trash"></i></button>
                             </form>
                         </div>
                     </td>
@@ -136,9 +139,9 @@
 
 <!-- EDIT TASK MODAL -->
 <div class="modal fade" id="editTaskModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form method="POST" class="modal-content">
-            <div class="modal-header">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0">
                 <h5 class="modal-title fw-bold">Edit Task</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
@@ -170,9 +173,9 @@
                     </div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary btn-sm">Save Task</button>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light btn-sm rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-gradient btn-sm rounded-pill px-4">Save Task</button>
             </div>
         </form>
     </div>

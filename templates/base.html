@@ -3,86 +3,172 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Anti-Matil Hub | Team Accountability & Sync</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>Anti-Matil Hub | Academic Team Accountability</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <style>
+        :root {
+            --brand-purple: #8b5cf6;
+            --brand-pink: #ec4899;
+            --brand-sky: #38bdf8;
+            --surface-glass: rgba(255, 255, 255, 0.86);
+            --border-soft: rgba(139, 92, 246, 0.14);
+        }
         body {
-            background-color: #f4f6f9;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #faf9fc;
+            background-image:
+                radial-gradient(at 8% 6%, rgba(168, 85, 247, 0.14) 0px, transparent 48%),
+                radial-gradient(at 92% 10%, rgba(236, 72, 153, 0.12) 0px, transparent 48%),
+                radial-gradient(at 50% 94%, rgba(56, 189, 248, 0.11) 0px, transparent 52%);
+            background-attachment: fixed;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            color: #1e293b;
+            min-height: 100vh;
         }
-        .navbar {
-            background: linear-gradient(90deg, #111827 0%, #1f2937 100%);
-            box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+        .gradient-text {
+            background: linear-gradient(135deg, #9333ea 0%, #ec4899 65%, #f43f5e 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
-        .nav-link.active {
-            color: #ffffff !important;
+        .btn-gradient {
+            background: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+            border: none;
+            color: #fff;
             font-weight: 600;
-            border-bottom: 2px solid #3b82f6;
+            box-shadow: 0 6px 18px rgba(139, 92, 246, 0.24);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .btn-gradient:hover {
+            color: #fff;
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px rgba(236, 72, 153, 0.30);
+        }
+        .navbar-glass {
+            background: rgba(255, 255, 255, 0.82);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid var(--border-soft);
+        }
+        .nav-pill-custom {
+            border-radius: 999px;
+            padding: 0.42rem 0.95rem !important;
+            font-weight: 500;
+            color: #475569 !important;
+            transition: all 0.15s ease;
+        }
+        .nav-pill-custom:hover {
+            background: rgba(139, 92, 246, 0.08);
+            color: #7c3aed !important;
+        }
+        .nav-pill-custom.active {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.15), rgba(236, 72, 153, 0.15));
+            color: #7c3aed !important;
+            font-weight: 600;
         }
         .card {
-            border: none;
-            border-radius: 12px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+            background: var(--surface-glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-soft);
+            border-radius: 18px;
+            box-shadow: 0 8px 28px rgba(15, 23, 42, 0.04);
         }
         .card-header {
-            background-color: #ffffff;
-            border-bottom: 1px solid #eef0f3;
-            border-top-left-radius: 12px !important;
-            border-top-right-radius: 12px !important;
-            padding: 0.85rem 1.15rem;
+            background: transparent;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            padding: 0.9rem 1.2rem;
         }
         .kpi-card {
-            transition: transform 0.15s ease;
+            transition: transform 0.16s ease, box-shadow 0.16s ease;
         }
         .kpi-card:hover {
             transform: translateY(-2px);
+            box-shadow: 0 12px 30px rgba(139, 92, 246, 0.09);
         }
         .kpi-icon {
             width: 44px;
             height: 44px;
-            border-radius: 10px;
-            display: flex;
+            border-radius: 14px;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.3rem;
+            font-size: 1.25rem;
+        }
+        .room-chip {
+            background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(236, 72, 153, 0.1));
+            border: 1px solid rgba(139, 92, 246, 0.25);
+            border-radius: 999px;
+            padding: 0.28rem 0.8rem;
+            font-size: 0.82rem;
+            font-weight: 600;
+            color: #6d28d9;
+        }
+        .form-control, .form-select {
+            border-radius: 10px;
+            border-color: rgba(148, 163, 184, 0.35);
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #a855f7;
+            box-shadow: 0 0 0 0.2rem rgba(168, 85, 247, 0.16);
         }
     </style>
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark mb-4 py-2">
+<nav class="navbar navbar-expand-lg navbar-glass sticky-top mb-4">
     <div class="container">
-        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="/">
-            <i class="bi bi-shield-check text-primary"></i> Anti-Matil Hub
+        <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ '/dashboard' if active_project else '/' }}">
+            <span class="kpi-icon text-white" style="width:34px;height:34px;font-size:1rem;background:linear-gradient(135deg,#8b5cf6,#ec4899);">
+                <i class="bi bi-shield-check"></i>
+            </span>
+            <span class="gradient-text fs-5">Anti-Matil Hub</span>
         </a>
-        <div class="navbar-nav ms-auto gap-2">
-            <a class="nav-link {{ 'active' if request.path == '/' else '' }}" href="/">
-                <i class="bi bi-speedometer2 me-1"></i> Dashboard
-            </a>
-            <a class="nav-link {{ 'active' if request.path == '/tasks' else '' }}" href="/tasks">
-                <i class="bi bi-kanban me-1"></i> Task Board
-            </a>
-            <a class="nav-link {{ 'active' if request.path == '/schedule' else '' }}" href="/schedule">
-                <i class="bi bi-calendar-check me-1"></i> Schedule Matcher
-            </a>
+
+        {% if active_project %}
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="mainNav">
+            <ul class="navbar-nav me-auto gap-1 ms-lg-3 my-2 my-lg-0">
+                <li class="nav-item">
+                    <a class="nav-link nav-pill-custom {{ 'active' if request.path == '/dashboard' else '' }}" href="/dashboard">
+                        <i class="bi bi-speedometer2 me-1"></i>Dashboard
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link nav-pill-custom {{ 'active' if request.path == '/tasks' else '' }}" href="/tasks">
+                        <i class="bi bi-kanban me-1"></i>Task Board
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link nav-pill-custom {{ 'active' if request.path == '/schedule' else '' }}" href="/schedule">
+                        <i class="bi bi-calendar2-week me-1"></i>Schedule & Meet
+                    </a>
+                </li>
+            </ul>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="room-chip font-monospace" title="Team Room Code">
+                    <i class="bi bi-door-open me-1"></i>{{ formatted_room_code }}
+                </span>
+                <a href="/room/leave" class="btn btn-outline-secondary btn-sm rounded-pill px-3" title="Switch or Create Another Room">
+                    <i class="bi bi-box-arrow-left me-1"></i>Switch Room
+                </a>
+            </div>
         </div>
+        {% endif %}
     </div>
 </nav>
 
 <div class="container pb-5">
     {% with messages = get_flashed_messages(with_categories=true) %}
-        {% if messages %}
-            {% for category, message in messages %}
-            <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
-                {{ message }}
+        {% for category, msg in messages %}
+            <div class="alert alert-{{ category }} alert-dismissible fade show rounded-4 shadow-sm" role="alert">
+                {{ msg }}
                 <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
             </div>
-            {% endfor %}
-        {% endif %}
+        {% endfor %}
     {% endwith %}
-
     {% block content %}{% endblock %}
 </div>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

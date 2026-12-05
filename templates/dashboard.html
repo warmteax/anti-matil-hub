@@ -1,54 +1,58 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
-    <div>
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <h2 class="fw-bold mb-0">{{ project.name }}</h2>
-            <span class="badge bg-{{ 'dark' if is_github_project else 'info text-dark' }}">
-                {{ 'GitHub + Task Tracking' if is_github_project else 'General Team Project' }}
-            </span>
-            {% if pin_enabled %}
-            <span class="badge bg-{{ 'success' if unlocked else 'warning text-dark' }}">
-                <i class="bi bi-{{ 'unlock-fill' if unlocked else 'lock-fill' }} me-1"></i>
-                {{ 'Unlocked' if unlocked else 'Read-Only (PIN Required)' }}
-            </span>
-            {% endif %}
+<div class="card p-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+        <div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                <h2 class="fw-bold mb-0 gradient-text">{{ project.name }}</h2>
+                <span class="badge rounded-pill bg-{{ 'dark' if is_github_project else 'info text-dark' }}">
+                    {{ 'GitHub + Task Tracking' if is_github_project else 'General Team Project' }}
+                </span>
+                {% if pin_enabled %}
+                <span class="badge rounded-pill bg-{{ 'success' if unlocked else 'warning text-dark' }}">
+                    <i class="bi bi-{{ 'unlock-fill' if unlocked else 'lock-fill' }} me-1"></i>
+                    {{ 'Unlocked' if unlocked else 'PIN Protected' }}
+                </span>
+                {% endif %}
+            </div>
+            <div class="text-muted small d-flex flex-wrap align-items-center gap-3 mt-2">
+                <span><i class="bi bi-person-badge text-primary me-1"></i>Leader: <strong>{{ project.leader_email or 'Not set' }}</strong></span>
+                <span><i class="bi bi-calendar-event text-danger me-1"></i>Deadline: <strong>{{ project.deadline }}</strong></span>
+                <span><i class="bi bi-hourglass text-secondary me-1"></i>Room Valid Until: <strong>{{ project.expires_at }}</strong></span>
+                {% if is_github_project and project.github_owner and project.github_repo %}
+                <span>
+                    <i class="bi bi-github me-1"></i>
+                    <a href="https://github.com/{{ project.github_owner }}/{{ project.github_repo }}" target="_blank" class="text-decoration-none fw-semibold">
+                        {{ project.github_owner }}/{{ project.github_repo }}
+                    </a>
+                </span>
+                {% endif %}
+            </div>
         </div>
-        <div class="text-muted small d-flex flex-wrap align-items-center gap-3 mt-1">
-            {% if is_github_project and project.github_owner and project.github_repo %}
-            <span>
-                <i class="bi bi-github me-1"></i>
-                <a href="https://github.com/{{ project.github_owner }}/{{ project.github_repo }}" target="_blank" class="text-decoration-none fw-semibold">
-                    {{ project.github_owner }}/{{ project.github_repo }}
-                </a>
-            </span>
-            {% endif %}
-            <span><i class="bi bi-calendar-event me-1"></i> Deadline: <strong>{{ project.deadline }}</strong></span>
-        </div>
-    </div>
 
-    <div class="d-flex flex-wrap align-items-center gap-2">
-        {% if pin_enabled and not unlocked %}
-        <form method="POST" action="/unlock" class="d-flex gap-1">
-            <input type="password" name="pin" class="form-control form-control-sm" placeholder="Enter Team PIN" style="width: 140px;" required>
-            <button class="btn btn-warning btn-sm fw-semibold">Unlock</button>
-        </form>
-        {% elif pin_enabled and unlocked %}
-        <form method="POST" action="/lock" class="d-inline">
-            <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-lock me-1"></i>Lock</button>
-        </form>
-        {% endif %}
-        <a href="/export/json" class="btn btn-outline-dark btn-sm">
-            <i class="bi bi-download me-1"></i>Backup JSON
-        </a>
-        <a href="/" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
-        </a>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            {% if pin_enabled and not unlocked %}
+            <form method="POST" action="/unlock" class="d-flex gap-1">
+                <input type="password" name="pin" class="form-control form-control-sm" placeholder="Enter Team PIN" style="width: 135px;" required>
+                <button class="btn btn-warning btn-sm rounded-pill px-3 fw-semibold">Unlock</button>
+            </form>
+            {% elif pin_enabled and unlocked %}
+            <form method="POST" action="/lock" class="d-inline">
+                <button class="btn btn-outline-secondary btn-sm rounded-pill"><i class="bi bi-lock me-1"></i>Lock</button>
+            </form>
+            {% endif %}
+            <button type="button" class="btn btn-gradient btn-sm rounded-pill px-3" data-invite="{{ join_url }}" onclick="copyInviteLink(this)">
+                <i class="bi bi-share-fill me-1"></i>Copy Room Link ({{ formatted_room_code }})
+            </button>
+            <a href="/export/json" class="btn btn-outline-dark btn-sm rounded-pill px-3">
+                <i class="bi bi-download me-1"></i>Backup
+            </a>
+        </div>
     </div>
 </div>
 
 {% if api_error %}
-<div class="alert alert-warning d-flex align-items-center gap-2">
+<div class="alert alert-warning rounded-4 d-flex align-items-center gap-2">
     <i class="bi bi-exclamation-triangle-fill"></i> {{ api_error }}
 </div>
 {% endif %}
@@ -116,7 +120,7 @@
         <div class="card h-100">
             <div class="card-header fw-bold d-flex justify-content-between align-items-center">
                 <span><i class="bi bi-people-fill text-primary me-2"></i>Team Accountability & Hybrid Fairness</span>
-                <span class="badge bg-light text-dark border">{{ github_stats|length }} Members</span>
+                <span class="badge rounded-pill bg-light text-dark border">{{ github_stats|length }} Members</span>
             </div>
             <div class="card-body">
                 <div class="table-responsive">
@@ -157,19 +161,19 @@
                                 <td>
                                     <div class="d-flex gap-1 align-items-center">
                                         {% if rem.has_phone %}
-                                        <a href="{{ rem.wa_url }}" target="_blank" class="btn btn-outline-success btn-sm py-0" title="Remind via WhatsApp">
+                                        <a href="{{ rem.wa_url }}" target="_blank" class="btn btn-outline-success btn-sm py-0 rounded-pill" title="Remind via WhatsApp">
                                             <i class="bi bi-whatsapp"></i>
                                         </a>
                                         {% endif %}
                                         {% if rem.has_email %}
                                         <form method="POST" action="/remind/{{ g.id }}" class="d-inline">
-                                            <button class="btn btn-outline-primary btn-sm py-0" title="Send Email Reminder">
+                                            <button class="btn btn-outline-primary btn-sm py-0 rounded-pill" title="Send Email Reminder">
                                                 <i class="bi bi-envelope-fill"></i>
                                             </button>
                                         </form>
                                         {% endif %}
                                         <button type="button"
-                                                class="btn btn-outline-secondary btn-sm py-0"
+                                                class="btn btn-outline-secondary btn-sm py-0 rounded-pill"
                                                 title="Edit Member"
                                                 data-bs-toggle="modal"
                                                 data-bs-target="#editMemberModal"
@@ -185,7 +189,7 @@
                                         <form method="POST" action="/setup" class="d-inline" onsubmit="return confirm('Remove {{ g.name }}?')">
                                             <input type="hidden" name="action" value="delete_member">
                                             <input type="hidden" name="member_id" value="{{ g.id }}">
-                                            <button class="btn btn-outline-danger btn-sm py-0" title="Remove Member">
+                                            <button class="btn btn-outline-danger btn-sm py-0 rounded-pill" title="Remove Member">
                                                 <i class="bi bi-trash"></i>
                                             </button>
                                         </form>
@@ -193,7 +197,7 @@
                                 </td>
                             </tr>
                         {% else %}
-                            <tr><td colspan="5" class="text-center text-muted py-3">No team members added yet.</td></tr>
+                            <tr><td colspan="5" class="text-center text-muted py-4">Add your team members on the bottom-right card to begin tracking!</td></tr>
                         {% endfor %}
                         </tbody>
                     </table>
@@ -222,7 +226,7 @@
             <div class="card-header fw-bold"><i class="bi bi-clock-history text-dark me-2"></i>Live Recent Commits</div>
             <ul class="list-group list-group-flush">
                 {% for c in recent_commits %}
-                <li class="list-group-item">
+                <li class="list-group-item bg-transparent">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
                             <a href="{{ c.url }}" target="_blank" class="fw-semibold text-dark text-decoration-none d-block">
@@ -234,7 +238,7 @@
                     </div>
                 </li>
                 {% else %}
-                <li class="list-group-item text-muted">No recent commits fetched from GitHub.</li>
+                <li class="list-group-item bg-transparent text-muted">No recent commits fetched from GitHub.</li>
                 {% endfor %}
             </ul>
         </div>
@@ -244,12 +248,12 @@
             <div class="card-header fw-bold"><i class="bi bi-activity text-primary me-2"></i>Recent Team Activity</div>
             <ul class="list-group list-group-flush">
                 {% for act in activities %}
-                <li class="list-group-item d-flex justify-content-between align-items-center small">
+                <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center small">
                     <span>{{ act.message }}</span>
                     <span class="text-muted ms-2 text-nowrap">{{ act.created_at }}</span>
                 </li>
                 {% else %}
-                <li class="list-group-item text-muted small">No recent workspace activity yet.</li>
+                <li class="list-group-item bg-transparent text-muted small">No recent workspace activity yet.</li>
                 {% endfor %}
             </ul>
         </div>
@@ -259,19 +263,25 @@
         <div class="row g-4">
             <div class="col-md-6">
                 <div class="card h-100">
-                    <div class="card-header fw-bold"><i class="bi bi-gear-fill text-secondary me-2"></i>Project & Security Settings</div>
+                    <div class="card-header fw-bold"><i class="bi bi-gear-fill text-secondary me-2"></i>Project & Leader Settings</div>
                     <div class="card-body">
                         <form method="POST" action="/setup">
                             <input type="hidden" name="action" value="update_project">
-                            <div class="mb-2">
-                                <label class="form-label small text-muted mb-1">Project Type</label>
-                                <select class="form-select form-select-sm" name="project_type">
-                                    <option value="github" {{ 'selected' if is_github_project else '' }}>Software / GitHub Repository</option>
-                                    <option value="general" {{ 'selected' if not is_github_project else '' }}>General Team Project (No GitHub)</option>
-                                </select>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <label class="form-label small text-muted mb-1">Project Type</label>
+                                    <select class="form-select form-select-sm" name="project_type">
+                                        <option value="github" {{ 'selected' if is_github_project else '' }}>GitHub Repo</option>
+                                        <option value="general" {{ 'selected' if not is_github_project else '' }}>General Project</option>
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="form-label small text-muted mb-1">Leader Email (Meet Host)</label>
+                                    <input type="email" class="form-control form-control-sm" name="leader_email" value="{{ project.leader_email or '' }}" required>
+                                </div>
                             </div>
                             <div class="mb-2">
-                                <label class="form-label small text-muted mb-1">Project Name</label>
+                                <label class="form-label small text-muted mb-1">Project Title</label>
                                 <input class="form-control form-control-sm" name="name" value="{{ project.name }}" required>
                             </div>
                             <div class="row g-2 mb-2">
@@ -290,11 +300,11 @@
                                     <input type="date" class="form-control form-control-sm" name="deadline" value="{{ project.deadline }}" required>
                                 </div>
                                 <div class="col">
-                                    <label class="form-label small text-muted mb-1">Team Edit PIN (Optional)</label>
-                                    <input class="form-control form-control-sm" name="team_pin" value="{{ project.team_pin or '' }}" placeholder="Blank = public edit">
+                                    <label class="form-label small text-muted mb-1">Team Edit PIN</label>
+                                    <input class="form-control form-control-sm" name="team_pin" value="{{ project.team_pin or '' }}" placeholder="Optional PIN">
                                 </div>
                             </div>
-                            <button class="btn btn-primary btn-sm w-100">Save Project Settings</button>
+                            <button class="btn btn-primary btn-sm rounded-pill w-100">Save Project Settings</button>
                         </form>
                     </div>
                 </div>
@@ -313,7 +323,7 @@
                                 </div>
                                 <div class="col">
                                     <label class="form-label small text-muted mb-1">Role / Jobdesk</label>
-                                    <input class="form-control form-control-sm" name="role" placeholder="e.g. Research / Backend" required>
+                                    <input class="form-control form-control-sm" name="role" placeholder="e.g. Backend / Slides" required>
                                 </div>
                             </div>
                             <div class="mb-2">
@@ -326,11 +336,11 @@
                                     <input class="form-control form-control-sm" name="phone" placeholder="e.g. 08123456789">
                                 </div>
                                 <div class="col">
-                                    <label class="form-label small text-muted mb-1">Email Address</label>
+                                    <label class="form-label small text-muted mb-1">Email (for GMeet Invite)</label>
                                     <input type="email" class="form-control form-control-sm" name="email" placeholder="member@gmail.com">
                                 </div>
                             </div>
-                            <button class="btn btn-dark btn-sm w-100">Add Member</button>
+                            <button class="btn btn-gradient btn-sm rounded-pill w-100">Add Member</button>
                         </form>
                     </div>
                 </div>
@@ -341,9 +351,9 @@
 
 <!-- EDIT MEMBER MODAL -->
 <div class="modal fade" id="editMemberModal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <form method="POST" action="/setup" class="modal-content">
-            <div class="modal-header">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="/setup" class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0">
                 <h5 class="modal-title fw-bold">Edit Team Member</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
@@ -373,9 +383,9 @@
                     </div>
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-light btn-sm rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-gradient btn-sm rounded-pill px-4">Save Changes</button>
             </div>
         </form>
     </div>
@@ -383,6 +393,14 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+function copyInviteLink(btn) {
+    navigator.clipboard.writeText(btn.dataset.invite).then(() => {
+        const orig = btn.innerHTML;
+        btn.innerHTML = '<i class="bi bi-check2 me-1"></i>Invite Link Copied!';
+        setTimeout(() => { btn.innerHTML = orig; }, 1800);
+    });
+}
+
 function populateEditMember(btn) {
     document.getElementById('editMemberId').value = btn.dataset.id;
     document.getElementById('editMemberName').value = btn.dataset.name;
@@ -400,14 +418,14 @@ new Chart(document.getElementById('contribChart'), {
             {
                 label: {{ ('GitHub Commits' if is_github_project else 'Completed Weight') | tojson }},
                 data: {{ commit_counts | tojson }},
-                backgroundColor: '#3b82f6',
-                borderRadius: 6
+                backgroundColor: '#8b5cf6',
+                borderRadius: 8
             },
             {
                 label: 'Total Assigned Weight',
                 data: {{ task_weights | tojson }},
-                backgroundColor: '#10b981',
-                borderRadius: 6
+                backgroundColor: '#ec4899',
+                borderRadius: 8
             }
         ]
     },

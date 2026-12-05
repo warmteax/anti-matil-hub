@@ -5,84 +5,202 @@
         cursor: pointer;
         user-select: none;
         touch-action: none;
-        height: 28px;
-        transition: background-color 0.08s ease;
+        height: 30px;
+        border-radius: 6px;
+        transition: all 0.1s ease;
         background-color: #ffffff;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: #64748b;
     }
     .slot-cell:hover {
-        background-color: #e2e8f0;
+        background-color: #f3e8ff;
+    }
+    .slot-cell.heat-low {
+        background-color: #f5f3ff;
+        color: #7c3aed;
+    }
+    .slot-cell.heat-high {
+        background-color: #fce7f3;
+        color: #be185d;
     }
     .slot-cell.selected {
-        background-color: #10b981 !important;
-        border-color: #059669 !important;
+        background: linear-gradient(135deg, #10b981, #059669) !important;
+        color: #ffffff !important;
+        box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25);
+    }
+    .meet-hero-card {
+        background: linear-gradient(135deg, rgba(139, 92, 246, 0.10) 0%, rgba(236, 72, 153, 0.10) 100%);
+        border: 1.5px solid rgba(139, 92, 246, 0.32);
     }
 </style>
 
-<div class="mb-3">
-    <h3 class="fw-bold mb-0">Meeting Time Overlap Finder</h3>
-    <small class="text-muted">Click/tap and drag across cells (desktop or mobile) to paint free intervals, or add multiple custom time ranges.</small>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold mb-0 gradient-text">Meeting Vote & Google Meet Sync</h3>
+        <small class="text-muted">
+            Once all members vote, we auto-select the earliest <strong>100% unanimous</strong> slot (or earliest <strong>75%+ quorum</strong> slot).
+        </small>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <span class="badge rounded-pill px-3 py-2 bg-{{ 'success' if vote_summary.all_voted else 'primary' }}">
+            <i class="bi bi-check2-square me-1"></i>
+            Votes: {{ vote_summary.voted_members|length }}/{{ members|length }} ({{ vote_summary.vote_pct }}%)
+        </span>
+    </div>
 </div>
+
+<!-- MEMBER VOTING STATUS STRIP -->
+<div class="card p-3 mb-4">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="small fw-bold text-uppercase text-muted me-1">Voting Status:</span>
+        {% for m in vote_summary.voted_members %}
+        <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-1">
+            <i class="bi bi-check-circle-fill me-1"></i>{{ m.name }} (Voted)
+        </span>
+        {% endfor %}
+        {% for m in vote_summary.pending_members %}
+        <span class="badge rounded-pill bg-warning-subtle text-dark border border-warning-subtle px-3 py-1">
+            <i class="bi bi-hourglass-split me-1"></i>{{ m.name }} (Waiting)
+        </span>
+        {% endfor %}
+        {% if not members %}
+        <span class="text-muted small">Add team members on the Dashboard first to start voting.</span>
+        {% endif %}
+    </div>
+</div>
+
+<!-- CONFIRMED NEXT MEETING & GOOGLE MEET LAUNCHER -->
+{% if recommended %}
+<div class="card meet-hero-card p-4 mb-4">
+    <div class="row g-3 align-items-center">
+        <div class="col-lg-7">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="badge rounded-pill bg-{{ 'success' if vote_summary.all_voted else 'warning text-dark' }} px-3 py-1">
+                    <i class="bi bi-{{ 'patch-check-fill' if vote_summary.all_voted else 'clock-history' }} me-1"></i>
+                    {{ 'CONFIRMED NEXT MEETING (ALL VOTED)' if vote_summary.all_voted else 'LEADING PREVIEW (WAITING FOR REMAINING VOTES)' }}
+                </span>
+                <span class="badge rounded-pill bg-dark">{{ recommended.match_tier }}</span>
+            </div>
+            <h4 class="fw-bold mb-1">
+                <i class="bi bi-calendar-check text-primary me-2"></i>{{ recommended.date_display }} • {{ recommended.time_label }}
+            </h4>
+            <div class="small text-dark mb-1">
+                <strong>Attending ({{ recommended.count }}/{{ recommended.total }}):</strong> {{ recommended.available_members | join(', ') }}
+                {% if recommended.missing_members %}
+                <span class="text-muted"> • Missing: {{ recommended.missing_members | join(', ') }}</span>
+                {% endif %}
+            </div>
+            <div class="small text-muted">
+                <i class="bi bi-envelope-at text-primary me-1"></i>Leader Host Account: <strong>{{ project.leader_email or 'Set leader email in Dashboard' }}</strong>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            {% if vote_summary.all_voted %}
+            <div class="bg-white rounded-4 p-3 border shadow-sm">
+                {% if project.meet_link %}
+                <div class="mb-2">
+                    <a href="{{ project.meet_link }}" target="_blank" class="btn btn-success w-100 rounded-pill fw-semibold">
+                        <i class="bi bi-camera-video-fill me-2"></i>Join Saved Google Meet
+                    </a>
+                </div>
+                {% endif %}
+
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    <a href="{{ recommended.gcal_url }}" target="_blank" class="btn btn-gradient btn-sm rounded-pill flex-fill">
+                        <i class="bi bi-calendar-plus me-1"></i>Create GMeet via Calendar
+                    </a>
+                    <a href="{{ recommended.instant_meet_url }}" target="_blank" class="btn btn-outline-primary btn-sm rounded-pill flex-fill">
+                        <i class="bi bi-camera-video me-1"></i>Instant Meet Room
+                    </a>
+                    <button type="button" class="btn btn-outline-success btn-sm rounded-pill" data-invite="{{ recommended.wa_invite_text }}" onclick="copyWaInvite(this)">
+                        <i class="bi bi-whatsapp"></i>
+                    </button>
+                </div>
+
+                <form method="POST" class="d-flex gap-1 mt-2">
+                    <input type="hidden" name="action" value="save_meet_link">
+                    <input type="url" name="meet_link" class="form-control form-control-sm" value="{{ project.meet_link or '' }}" placeholder="Paste meet.google.com/xxx-yyyy-zzz here">
+                    <button class="btn btn-dark btn-sm rounded-pill px-3">Save</button>
+                </form>
+            </div>
+            {% else %}
+            <div class="bg-white rounded-4 p-3 border text-center">
+                <i class="bi bi-lock-fill text-warning fs-4 d-block mb-1"></i>
+                <div class="small fw-semibold">Google Meet Host Controls Locked</div>
+                <small class="text-muted">Unlocks automatically once all {{ members|length }} members submit their availability votes.</small>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
 
 <div class="row g-4">
     <div class="col-lg-8">
-        <form method="POST" class="card p-3">
+        <form method="POST" class="card p-3 p-md-4">
+            <input type="hidden" name="action" value="vote">
             <div class="row g-2 align-items-end mb-3">
                 <div class="col-md-6">
-                    <label class="form-label fw-bold mb-1">1. Select Team Member:</label>
-                    <select class="form-select form-select-sm" id="memberSelect" name="member_id" onchange="loadMemberSlots()">
+                    <label class="form-label fw-bold mb-1">1. Select Your Name to Vote:</label>
+                    <select class="form-select" id="memberSelect" name="member_id" onchange="loadMemberSlots()">
                         {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
                     </select>
                 </div>
                 <div class="col-md-6 d-flex gap-2 justify-content-md-end">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearAllSlots()">Clear Grid</button>
-                    <button type="submit" class="btn btn-primary btn-sm px-3">
-                        <i class="bi bi-check2-circle me-1"></i>Save Free Slots
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="clearAllSlots()">Clear Grid</button>
+                    <button type="submit" class="btn btn-gradient btn-sm rounded-pill px-4">
+                        <i class="bi bi-check2-circle me-1"></i>Submit Schedule Vote
                     </button>
                 </div>
             </div>
 
             <!-- CUSTOM INTERVAL ADDER -->
-            <div class="bg-light border rounded p-2 mb-3">
+            <div class="rounded-4 p-3 mb-3" style="background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.16);">
                 <div class="row g-2 align-items-end">
                     <div class="col-sm-3">
-                        <label class="form-label small text-muted mb-1">Day</label>
+                        <label class="form-label small fw-semibold text-muted mb-1">Day</label>
                         <select class="form-select form-select-sm" id="customDay">
                             {% for d in days %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
                         </select>
                     </div>
                     <div class="col-sm-3">
-                        <label class="form-label small text-muted mb-1">Start Time</label>
+                        <label class="form-label small fw-semibold text-muted mb-1">Start Time</label>
                         <select class="form-select form-select-sm" id="customStart">
                             {% for h in hours %}<option value="{{ h }}">{{ "%02d:00"|format(h) }}</option>{% endfor %}
                         </select>
                     </div>
                     <div class="col-sm-3">
-                        <label class="form-label small text-muted mb-1">End Time</label>
+                        <label class="form-label small fw-semibold text-muted mb-1">End Time</label>
                         <select class="form-select form-select-sm" id="customEnd">
                             {% for h in range(9, 23) %}<option value="{{ h }}" {{ 'selected' if h == 10 else '' }}>{{ "%02d:00"|format(h) }}</option>{% endfor %}
                         </select>
                     </div>
                     <div class="col-sm-3">
-                        <button type="button" class="btn btn-dark btn-sm w-100" onclick="applyCustomInterval()">
+                        <button type="button" class="btn btn-dark btn-sm rounded-pill w-100" onclick="applyCustomInterval()">
                             <i class="bi bi-plus-lg me-1"></i>Add Interval
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- DRAG-TO-SELECT TIME GRID (DESKTOP + MOBILE TOUCH) -->
+            <!-- DRAG-TO-SELECT HEATMAP TIME GRID -->
             <div class="table-responsive">
                 <table class="table table-bordered table-sm text-center align-middle mb-0" id="dragGrid">
                     <thead class="table-light">
-                        <tr><th style="width: 85px;">Time</th>{% for d in days %}<th>{{ d }}</th>{% endfor %}</tr>
+                        <tr><th style="width: 92px;">Time</th>{% for d in days %}<th>{{ d }}</th>{% endfor %}</tr>
                     </thead>
                     <tbody>
                     {% for h in hours %}
                         <tr>
                             <td class="fw-semibold small text-muted bg-light">{{ "%02d:00"|format(h) }} - {{ "%02d:00"|format(h+1) }}</td>
                             {% for d in days %}
-                            <td class="slot-cell" data-slot="{{ d }}-{{ h }}">
-                                <input class="d-none slot-checkbox" type="checkbox" name="slots" value="{{ d }}-{{ h }}">
+                            {% set slot_key = d ~ '-' ~ h %}
+                            {% set cnt = vote_summary.slot_counts.get(slot_key, 0) %}
+                            <td class="slot-cell {{ 'heat-high' if cnt >= 2 else ('heat-low' if cnt == 1 else '') }}" data-slot="{{ slot_key }}">
+                                <input class="d-none slot-checkbox" type="checkbox" name="slots" value="{{ slot_key }}">
+                                {% if cnt > 0 %}<span class="heat-badge">{{ cnt }}/{{ members|length }}</span>{% endif %}
                             </td>
                             {% endfor %}
                         </tr>
@@ -95,13 +213,13 @@
 
     <div class="col-lg-4">
         <div class="card">
-            <div class="card-header fw-bold"><i class="bi bi-stars text-warning me-2"></i>Top Matching Windows</div>
+            <div class="card-header fw-bold"><i class="bi bi-stars text-warning me-2"></i>Upcoming Matching Windows</div>
             <ul class="list-group list-group-flush">
-                {% for s in best_slots[:12] %}
-                <li class="list-group-item {{ 'list-group-item-success' if s.is_unanimous else '' }}">
+                {% for s in best_slots[:10] %}
+                <li class="list-group-item bg-transparent {{ 'list-group-item-success' if s.is_unanimous else '' }}">
                     <div class="d-flex justify-content-between align-items-center">
-                        <strong>{{ s.day }} ({{ s.time_label }})</strong>
-                        <span class="badge rounded-pill bg-{{ 'success' if s.is_unanimous else 'primary' }}">
+                        <strong>{{ s.date_display }} • {{ s.time_label }}</strong>
+                        <span class="badge rounded-pill bg-{{ 'success' if s.is_unanimous else ('primary' if s.meets_quorum else 'secondary') }}">
                             {{ s.count }}/{{ s.total }} ({{ s.percentage }}%)
                         </span>
                     </div>
@@ -111,18 +229,18 @@
                     {% endif %}
                     <div class="mt-2 d-flex gap-1">
                         <button type="button"
-                                class="btn btn-outline-success btn-sm py-0"
+                                class="btn btn-outline-success btn-sm py-0 rounded-pill"
                                 data-invite="{{ s.wa_invite_text }}"
                                 onclick="copyWaInvite(this)">
-                            <i class="bi bi-whatsapp me-1"></i>Copy WA Invite
+                            <i class="bi bi-whatsapp me-1"></i>Copy WA
                         </button>
-                        <a href="{{ s.gcal_url }}" target="_blank" class="btn btn-outline-primary btn-sm py-0">
+                        <a href="{{ s.gcal_url }}" target="_blank" class="btn btn-outline-primary btn-sm py-0 rounded-pill">
                             <i class="bi bi-calendar-plus me-1"></i>Google Cal
                         </a>
                     </div>
                 </li>
                 {% else %}
-                <li class="list-group-item text-muted py-4 text-center">No availability submitted yet.</li>
+                <li class="list-group-item bg-transparent text-muted py-4 text-center">No availability votes submitted yet.</li>
                 {% endfor %}
             </ul>
         </div>
@@ -186,9 +304,7 @@ document.addEventListener('DOMContentLoaded', () => {
             setCellSelected(cell, dragState);
         });
         cell.addEventListener('mouseenter', () => {
-            if (isDragging) {
-                setCellSelected(cell, dragState);
-            }
+            if (isDragging) setCellSelected(cell, dragState);
         });
         cell.addEventListener('touchstart', (e) => {
             e.preventDefault();
@@ -206,9 +322,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const touch = e.touches[0];
         const target = document.elementFromPoint(touch.clientX, touch.clientY);
         const cell = target ? target.closest('.slot-cell') : null;
-        if (cell) {
-            setCellSelected(cell, dragState);
-        }
+        if (cell) setCellSelected(cell, dragState);
     }, { passive: false });
 
     document.addEventListener('mouseup', () => { isDragging = false; });

@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+    .hero-title {
+        font-size: clamp(2.4rem, 5vw, 3.8rem);
+        font-weight: 800;
+        letter-spacing: -0.03em;
+    }
+    .code-box {
+        width: 82px;
+        height: 54px;
+        text-align: center;
+        font-size: 1.35rem;
+        font-weight: 700;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        letter-spacing: 0.12em;
+        border-radius: 14px;
+        border: 2px solid rgba(139, 92, 246, 0.25);
+        background: #fff;
+    }
+    .code-box:focus {
+        border-color: #ec4899;
+        box-shadow: 0 0 0 0.25rem rgba(236, 72, 153, 0.16);
+        outline: none;
+    }
+</style>
+
+<div class="row justify-content-center py-4">
+    <div class="col-lg-8 text-center">
+        <span class="badge rounded-pill px-3 py-2 mb-3" style="background:rgba(139,92,246,0.12);color:#7c3aed;">
+            <i class="bi bi-sparkles me-1"></i>Team Rooms • Auto Meeting Vote • Google Meet Sync
+        </span>
+        <h1 class="hero-title gradient-text mb-2">Anti-Matil Hub</h1>
+        <p class="text-muted fs-5 mb-4">
+            Zero-freerider collaboration space for group projects. Create a private team room or enter your 9-digit session code.
+        </p>
+
+        {% if active_project %}
+        <div class="card p-3 mb-4 border-primary bg-white">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="text-start">
+                    <span class="badge bg-success me-1">Active Session</span>
+                    <strong>{{ active_project.name }}</strong>
+                    <span class="text-muted small ms-2 font-monospace">({{ formatted_room_code }})</span>
+                </div>
+                <a href="/dashboard" class="btn btn-gradient btn-sm rounded-pill px-4">
+                    Resume Workspace <i class="bi bi-arrow-right ms-1"></i>
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- WORDLEOFF-STYLE DUAL SESSION PORTAL -->
+        <div class="card p-4 p-md-5 mb-4">
+            <p class="fw-semibold text-secondary mb-3">You can either</p>
+            <div>
+                <button type="button"
+                        class="btn btn-gradient btn-lg rounded-pill px-5 py-3"
+                        data-bs-toggle="modal"
+                        data-bs-target="#createRoomModal">
+                    <i class="bi bi-plus-circle-fill me-2"></i>Create a new session
+                </button>
+            </div>
+            <div class="small text-muted mt-2">
+                Sessions stay active automatically until <strong>Deadline + 14 days</strong>
+            </div>
+
+            <div class="my-4 d-flex align-items-center justify-content-center gap-3">
+                <hr class="flex-grow-1" style="max-width:120px;">
+                <span class="text-muted fw-semibold small text-uppercase">OR type in the code your team gave you</span>
+                <hr class="flex-grow-1" style="max-width:120px;">
+            </div>
+
+            <form method="POST" action="/room/join" class="d-flex flex-wrap justify-content-center align-items-center gap-2">
+                <input type="text" inputmode="numeric" maxlength="3" name="code1" id="c1" class="code-box" placeholder="123" required>
+                <span class="fw-bold text-muted">-</span>
+                <input type="text" inputmode="numeric" maxlength="3" name="code2" id="c2" class="code-box" placeholder="456" required>
+                <span class="fw-bold text-muted">-</span>
+                <input type="text" inputmode="numeric" maxlength="3" name="code3" id="c3" class="code-box" placeholder="789" required>
+                <button type="submit" class="btn btn-dark btn-lg rounded-4 px-4 ms-sm-2" style="height:54px;">
+                    Join
+                </button>
+            </form>
+
+            {% if default_room and not active_project %}
+            <div class="mt-4 pt-3 border-top">
+                <small class="text-muted">
+                    Existing room on server: <strong>{{ default_room.name }}</strong>
+                    (<a href="/join/{{ default_room.room_code }}" class="fw-semibold text-decoration-none font-monospace">{{ default_room_formatted }}</a>)
+                </small>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- CREATE SESSION MODAL -->
+<div class="modal fade" id="createRoomModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form method="POST" action="/room/create" class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold gradient-text">Create New Team Session</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Project Title *</label>
+                    <input class="form-control" name="name" placeholder="e.g. DDP1 Final Project - Group 4" required>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold">Team Leader Email * <span class="text-muted fw-normal">(for Google Meet host)</span></label>
+                    <input type="email" class="form-control" name="leader_email" placeholder="leader@gmail.com" required>
+                </div>
+                <div class="row g-2 mb-3">
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Project Deadline *</label>
+                        <input type="date" class="form-control" name="deadline" min="{{ today_str }}" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small fw-semibold">Project Mode</label>
+                        <select class="form-select" name="project_type" id="createProjType" onchange="toggleGithubFields()">
+                            <option value="github">GitHub + Tasks</option>
+                            <option value="general">General (Non-GitHub)</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="row g-2 mb-3" id="createGithubRow">
+                    <div class="col-6">
+                        <label class="form-label small text-muted">GitHub Owner (Optional)</label>
+                        <input class="form-control form-control-sm" name="github_owner" placeholder="e.g. warmteax">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small text-muted">Repo Name (Optional)</label>
+                        <input class="form-control form-control-sm" name="github_repo" placeholder="e.g. anti-matil-hub">
+                    </div>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small text-muted">Team Edit PIN (Optional)</label>
+                    <input class="form-control form-control-sm" name="team_pin" placeholder="Leave blank so teammates can edit freely">
+                </div>
+                <div class="alert alert-light border small mb-0 mt-3">
+                    <i class="bi bi-clock-history text-primary me-1"></i>
+                    Room stays active until <strong>Deadline + 14 days</strong>.
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-light rounded-pill" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-gradient rounded-pill px-4">Launch Team Room</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function toggleGithubFields() {
+    const isGh = document.getElementById('createProjType').value === 'github';
+    document.getElementById('createGithubRow').style.display = isGh ? 'flex' : 'none';
+}
+
+const boxes = [document.getElementById('c1'), document.getElementById('c2'), document.getElementById('c3')];
+boxes.forEach((box, idx) => {
+    box.addEventListener('input', (e) => {
+        const digits = e.target.value.replace(/\D/g, '');
+        if (digits.length > 3) {
+            boxes[0].value = digits.slice(0, 3);
+            boxes[1].value = digits.slice(3, 6);
+            boxes[2].value = digits.slice(6, 9);
+            boxes[2].focus();
+            return;
+        }
+        e.target.value = digits;
+        if (digits.length === 3 && idx < 2) {
+            boxes[idx + 1].focus();
+        }
+    });
+    box.addEventListener('keydown', (e) => {
+        if (e.key === 'Backspace' && !e.target.value && idx > 0) {
+            boxes[idx - 1].focus();
+        }
+    });
+});
+</script>
+{% endblock %}
