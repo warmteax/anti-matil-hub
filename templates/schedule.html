@@ -33,9 +33,17 @@
             <div class="card-header fw-bold">Top Matching Meeting Windows</div>
             <ul class="list-group list-group-flush">
                 {% for s in best_slots %}
-                <li class="list-group-item">
-                    <strong>{{ s.day }} ({{ s.hour }})</strong> — {{ s.count }}/{{ s.total }} available<br>
-                    <small class="text-muted">{{ s.names }}</small>
+                <li class="list-group-item {{ 'list-group-item-success' if s.is_unanimous else '' }}">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <strong>{{ s.day }} ({{ s.time_label }})</strong>
+                        <span class="badge bg-{{ 'success' if s.is_unanimous else 'primary' }}">
+                            {{ s.count }}/{{ s.total }} ({{ s.percentage }}%)
+                        </span>
+                    </div>
+                    <small class="text-dark d-block mt-1">Available: {{ s.available_members | join(', ') }}</small>
+                    {% if s.missing_members %}
+                    <small class="text-muted d-block">Missing: {{ s.missing_members | join(', ') }}</small>
+                    {% endif %}
                 </li>
                 {% else %}
                 <li class="list-group-item text-muted">No availability submitted yet.</li>

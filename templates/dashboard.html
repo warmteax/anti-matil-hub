@@ -18,7 +18,7 @@
             <div class="card-body">
                 <table class="table table-sm align-middle">
                     <thead>
-                        <tr><th>Member</th><th>GitHub</th><th>Commits</th><th>Share</th><th>Status</th></tr>
+                        <tr><th>Member</th><th>GitHub</th><th>Commits</th><th>Share</th><th>Status</th><th>Action</th></tr>
                     </thead>
                     <tbody>
                     {% for g in github_stats %}
@@ -28,6 +28,13 @@
                             <td>{{ g.commit_count }}</td>
                             <td>{{ g.percentage }}%</td>
                             <td><span class="badge bg-{{ 'danger' if 'At Risk' in g.status else 'success' }}">{{ g.status }}</span></td>
+                            <td>
+                                <form method="POST" action="/setup" class="d-inline">
+                                    <input type="hidden" name="action" value="delete_member">
+                                    <input type="hidden" name="member_id" value="{{ g.id }}">
+                                    <button class="btn btn-outline-danger btn-sm py-0">Remove</button>
+                                </form>
+                            </td>
                         </tr>
                     {% endfor %}
                     </tbody>
@@ -54,8 +61,8 @@
                     <input type="hidden" name="action" value="update_project">
                     <div class="mb-2"><input class="form-control" name="name" value="{{ project.name }}" placeholder="Project Name" required></div>
                     <div class="row g-2 mb-2">
-                        <div class="col"><input class="form-control" name="github_owner" value="{{ project.github_owner }}" placeholder="GitHub Owner" required></div>
-                        <div class="col"><input class="form-control" name="github_repo" value="{{ project.github_repo }}" placeholder="Repo Name" required></div>
+                        <div class="col"><input class="form-control" name="github_owner" value="{{ project.github_owner }}" placeholder="Owner or Full Repo URL" required></div>
+                        <div class="col"><input class="form-control" name="github_repo" value="{{ project.github_repo }}" placeholder="Repo Name (if not URL)"></div>
                     </div>
                     <div class="mb-2"><input type="date" class="form-control" name="deadline" value="{{ project.deadline }}" required></div>
                     <button class="btn btn-primary btn-sm">Save Project</button>

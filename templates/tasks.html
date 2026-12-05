@@ -1,6 +1,33 @@
 {% extends "base.html" %}
 {% block content %}
 <h3 class="mb-3">Task & Workload Balancer</h3>
+
+{% set summary = workload_summary if workload_summary is defined else (workload if workload is defined else []) %}
+{% if summary %}
+<div class="row g-3 mb-4">
+    {% for w in summary %}
+    <div class="col-md-3">
+        <div class="card shadow-sm h-100">
+            <div class="card-body py-2 px-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <strong>{{ w.name }}</strong>
+                    <span class="badge bg-{{ 'danger' if w.status == 'Overloaded' else ('warning text-dark' if w.status == 'Under-contributing' else 'success') }}">
+                        {{ w.status }}
+                    </span>
+                </div>
+                <small class="text-muted d-block mt-1">
+                    Weight: <strong>{{ w.total_weight }}</strong> ({{ w.done_count }}/{{ w.task_count }} done)
+                    {% if w.overdue_count > 0 %}
+                    • <span class="text-danger fw-bold">{{ w.overdue_count }} overdue</span>
+                    {% endif %}
+                </small>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
 <div class="card shadow-sm mb-4">
     <div class="card-body">
         <form method="POST" class="row g-2">
@@ -24,14 +51,16 @@
     </div>
 </div>
 
-<table class="table bg-white shadow-sm">
-    <thead><tr><th>Task</th><th>Assignee</th><th>Weight</th><th>Due</th><th>Status</th></tr></thead>
+<table class="table bg-white shadow-sm align-middle">
+    <thead>
+        <tr><th>Task</th><th>Assignee</th><th>Weight</th><th>Due</th><th>Status</th><th>Action</th></tr>
+    </thead>
     <tbody>
     {% for t in tasks %}
         <tr>
             <td>{{ t.title }}</td>
             <td>{{ t.assignee_name }}</td>
-            <td>{{ t.weight }}</td>
+            <td><span class="badge bg-secondary">{{ t.weight }}</span></td>
             <td>{{ t.due_date }}</td>
             <td>
                 <form method="POST" class="d-flex gap-1">
@@ -42,7 +71,16 @@
                     {% endfor %}
                 </form>
             </td>
+            <td>
+                <form method="POST" class="d-inline">
+                    <input type="hidden" name="action" value="delete">
+                    <input type="hidden" name="task_id" value="{{ t.id }}">
+                    <button class="btn btn-sm btn-outline-danger">Delete</button>
+                </form>
+            </td>
         </tr>
+    {% else %}
+        <tr><td colspan="6" class="text-center text-muted py-3">No tasks assigned yet.</td></tr>
     {% endfor %}
     </tbody>
 </table>
