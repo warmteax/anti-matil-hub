@@ -1,6 +1,7 @@
 import sqlite3
 
-DB_NAME = "project_hub.db"
+import os
+DB_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "project_hub.db")
 
 
 def get_db():
