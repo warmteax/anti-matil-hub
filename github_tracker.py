@@ -3,6 +3,9 @@ import requests
 
 
 def fetch_member_contributions(owner, repo, members):
+    if not owner or not repo:
+        return _empty_stats(members), None
+
     url = f"https://api.github.com/repos/{owner}/{repo}/commits?per_page=100"
     headers = {"Accept": "application/vnd.github+json"}
 
@@ -20,31 +23,61 @@ def fetch_member_contributions(owner, repo, members):
     commit_counts = {}
     last_commit_dates = {}
 
-    for item in commits:
-        author = item.get("author")
-        if not author or not author.get("login"):
-            continue
-        username = author["login"].lower()
-        commit_counts[username] = commit_counts.get(username, 0) + 1
+    # Build lookup aliases for each member (github_username, full name, email prefix)
+    alias_to_member_id = {}
+    for m in members:
+        mid = m["id"]
+        for alias in (
+            m.get("github_username", ""),
+            m.get("name", ""),
+            (m.get("email") or "").split("@")[0],
+        ):
+            clean = alias.strip().lower()
+            if clean:
+                alias_to_member_id[clean] = mid
 
-        commit_date_str = item.get("commit", {}).get("author", {}).get("date")
-        if commit_date_str and username not in last_commit_dates:
-            last_commit_dates[username] = datetime.fromisoformat(
+    for item in commits:
+        author_obj = item.get("author") or {}
+        git_author = item.get("commit", {}).get("author", {})
+
+        candidates = [
+            (author_obj.get("login") or "").lower(),
+            (git_author.get("name") or "").lower(),
+            (git_author.get("email") or "").split("@")[0].lower(),
+        ]
+
+        matched_id = None
+        for cand in candidates:
+            if cand and cand in alias_to_member_id:
+                matched_id = alias_to_member_id[cand]
+                break
+
+        # Fallback: if repo owner matches member's github_username and commit has unlinked local WSL email
+        if matched_id is None and not author_obj.get("login"):
+            owner_clean = owner.strip().lower()
+            if owner_clean in alias_to_member_id:
+                matched_id = alias_to_member_id[owner_clean]
+
+        if matched_id is None:
+            continue
+
+        commit_counts[matched_id] = commit_counts.get(matched_id, 0) + 1
+        commit_date_str = git_author.get("date")
+        if commit_date_str and matched_id not in last_commit_dates:
+            last_commit_dates[matched_id] = datetime.fromisoformat(
                 commit_date_str.replace("Z", "+00:00")
             )
 
-    total_team_commits = sum(
-        commit_counts.get(m["github_username"].lower(), 0) for m in members
-    )
+    total_team_commits = sum(commit_counts.values())
     now = datetime.now(timezone.utc)
     results = []
 
     for m in members:
-        uname = m["github_username"].lower()
-        count = commit_counts.get(uname, 0)
+        mid = m["id"]
+        count = commit_counts.get(mid, 0)
         percentage = round((count / total_team_commits) * 100, 1) if total_team_commits > 0 else 0.0
 
-        last_date = last_commit_dates.get(uname)
+        last_date = last_commit_dates.get(mid)
         if count == 0:
             status = "At Risk (0 Commits)"
         elif last_date and (now - last_date).days > 3:
@@ -53,10 +86,12 @@ def fetch_member_contributions(owner, repo, members):
             status = "Active"
 
         results.append({
-            "id": m["id"],
+            "id": mid,
             "name": m["name"],
             "role": m.get("role", ""),
-            "github_username": m["github_username"],
+            "github_username": m.get("github_username", ""),
+            "email": m.get("email", ""),
+            "phone": m.get("phone", ""),
             "commit_count": count,
             "percentage": percentage,
             "status": status,
@@ -66,6 +101,8 @@ def fetch_member_contributions(owner, repo, members):
 
 
 def fetch_recent_commits(owner, repo, limit=5):
+    if not owner or not repo:
+        return []
     url = f"https://api.github.com/repos/{owner}/{repo}/commits?per_page={limit}"
     headers = {"Accept": "application/vnd.github+json"}
     try:
@@ -89,7 +126,6 @@ def fetch_recent_commits(owner, repo, limit=5):
             "sha": (item.get("sha") or "")[:7],
             "message": first_line,
             "author": login,
-            "avatar_url": author_obj.get("avatar_url", ""),
             "date": short_date,
             "url": item.get("html_url", "#"),
         })
@@ -102,7 +138,9 @@ def _empty_stats(members):
             "id": m["id"],
             "name": m["name"],
             "role": m.get("role", ""),
-            "github_username": m["github_username"],
+            "github_username": m.get("github_username", ""),
+            "email": m.get("email", ""),
+            "phone": m.get("phone", ""),
             "commit_count": 0,
             "percentage": 0.0,
             "status": "At Risk (No Data)",

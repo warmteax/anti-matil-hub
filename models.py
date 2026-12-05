@@ -9,6 +9,12 @@ def get_db():
     return conn
 
 
+def _ensure_column(cur, table, column, col_def):
+    existing = [row[1] for row in cur.execute(f"PRAGMA table_info({table})").fetchall()]
+    if column not in existing:
+        cur.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_def}")
+
+
 def init_db():
     conn = get_db()
     cur = conn.cursor()
@@ -19,7 +25,8 @@ def init_db():
             name TEXT NOT NULL,
             github_owner TEXT NOT NULL,
             github_repo TEXT NOT NULL,
-            deadline TEXT NOT NULL
+            deadline TEXT NOT NULL,
+            project_type TEXT DEFAULT 'github'
         )
     """)
 
@@ -27,8 +34,10 @@ def init_db():
         CREATE TABLE IF NOT EXISTS members (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             name TEXT NOT NULL,
-            github_username TEXT NOT NULL,
-            role TEXT NOT NULL
+            github_username TEXT DEFAULT '',
+            role TEXT NOT NULL,
+            email TEXT DEFAULT '',
+            phone TEXT DEFAULT ''
         )
     """)
 
@@ -54,21 +63,16 @@ def init_db():
         )
     """)
 
+    # Safely migrate existing SQLite databases without losing data
+    _ensure_column(cur, "projects", "project_type", "TEXT DEFAULT 'github'")
+    _ensure_column(cur, "members", "email", "TEXT DEFAULT ''")
+    _ensure_column(cur, "members", "phone", "TEXT DEFAULT ''")
+
     cur.execute("SELECT COUNT(*) FROM projects")
     if cur.fetchone()[0] == 0:
         cur.execute(
-            "INSERT INTO projects (name, github_owner, github_repo, deadline) VALUES (?, ?, ?, ?)",
-            ("DDP1 Anti-Matil Hub", "octocat", "Hello-World", "2026-12-10"),
-        )
-        sample_members = [
-            ("Member 1 (Lead)", "username1", "Backend & DB"),
-            ("Member 2", "username2", "GitHub API Auditor"),
-            ("Member 3", "username3", "Schedule Matcher"),
-            ("Member 4", "username4", "Task & Workload"),
-        ]
-        cur.executemany(
-            "INSERT INTO members (name, github_username, role) VALUES (?, ?, ?)",
-            sample_members,
+            "INSERT INTO projects (name, github_owner, github_repo, deadline, project_type) VALUES (?, ?, ?, ?, ?)",
+            ("DDP1 Anti-Matil Hub", "warmteax", "anti-matil-hub", "2026-12-10", "github"),
         )
 
     conn.commit()
@@ -82,11 +86,11 @@ def get_project():
     return dict(project) if project else None
 
 
-def update_project(name, github_owner, github_repo, deadline):
+def update_project(name, github_owner, github_repo, deadline, project_type="github"):
     conn = get_db()
     conn.execute(
-        "UPDATE projects SET name = ?, github_owner = ?, github_repo = ?, deadline = ? WHERE id = 1",
-        (name, github_owner, github_repo, deadline),
+        "UPDATE projects SET name = ?, github_owner = ?, github_repo = ?, deadline = ?, project_type = ? WHERE id = 1",
+        (name, github_owner, github_repo, deadline, project_type),
     )
     conn.commit()
     conn.close()
@@ -99,12 +103,21 @@ def get_members():
     return [dict(r) for r in rows]
 
 
-def add_member(name, github_username, role):
+def add_member(name, github_username, role, email="", phone=""):
     conn = get_db()
     conn.execute(
-        "INSERT INTO members (name, github_username, role) VALUES (?, ?, ?)",
-        (name, github_username, role),
+        "INSERT INTO members (name, github_username, role, email, phone) VALUES (?, ?, ?, ?, ?)",
+        (name, github_username, role, email, phone),
     )
+    conn.commit()
+    conn.close()
+
+
+def delete_member(member_id):
+    conn = get_db()
+    conn.execute("DELETE FROM availabilities WHERE member_id = ?", (member_id,))
+    conn.execute("UPDATE tasks SET assignee_id = NULL WHERE assignee_id = ?", (member_id,))
+    conn.execute("DELETE FROM members WHERE id = ?", (member_id,))
     conn.commit()
     conn.close()
 
@@ -138,6 +151,13 @@ def update_task_status(task_id, status):
     conn.close()
 
 
+def delete_task(task_id):
+    conn = get_db()
+    conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+    conn.commit()
+    conn.close()
+
+
 def get_availabilities():
     conn = get_db()
     rows = conn.execute("""
@@ -158,17 +178,3 @@ def replace_member_availability(member_id, slots):
     )
     conn.commit()
     conn.close()
-def delete_member(member_id):
-    conn = get_db()
-    conn.execute("DELETE FROM availabilities WHERE member_id = ?", (member_id,))
-    conn.execute("UPDATE tasks SET assignee_id = NULL WHERE assignee_id = ?", (member_id,))
-    conn.execute("DELETE FROM members WHERE id = ?", (member_id,))
-    conn.commit()
-    conn.close()
-
-
-def delete_task(task_id):
-    conn = get_db()
-    conn.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
-    conn.commit()
-    conn.close()    

@@ -1,38 +1,87 @@
 {% extends "base.html" %}
 {% block content %}
+<style>
+    .slot-cell {
+        cursor: pointer;
+        user-select: none;
+        height: 28px;
+        transition: background-color 0.08s ease;
+        background-color: #ffffff;
+    }
+    .slot-cell:hover {
+        background-color: #e2e8f0;
+    }
+    .slot-cell.selected {
+        background-color: #10b981 !important;
+        border-color: #059669 !important;
+    }
+</style>
+
 <div class="mb-3">
     <h3 class="fw-bold mb-0">Meeting Time Overlap Finder</h3>
-    <small class="text-muted">Select your name to view or update your weekly free hours.</small>
+    <small class="text-muted">Click and drag across cells to paint free intervals, or add multiple custom time ranges below.</small>
 </div>
 
 <div class="row g-4">
     <div class="col-lg-8">
         <form method="POST" class="card p-3">
             <div class="row g-2 align-items-end mb-3">
-                <div class="col-md-7">
-                    <label class="form-label fw-bold mb-1">Select Team Member:</label>
-                    <select class="form-select" id="memberSelect" name="member_id" onchange="loadMemberSlots()">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold mb-1">1. Select Team Member:</label>
+                    <select class="form-select form-select-sm" id="memberSelect" name="member_id" onchange="loadMemberSlots()">
                         {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
                     </select>
                 </div>
-                <div class="col-md-5 d-flex gap-2 justify-content-md-end">
+                <div class="col-md-6 d-flex gap-2 justify-content-md-end">
                     <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearAllSlots()">Clear Grid</button>
-                    <button type="submit" class="btn btn-primary btn-sm px-3">Save Free Slots</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-3">
+                        <i class="bi bi-check2-circle me-1"></i>Save Free Slots
+                    </button>
                 </div>
             </div>
 
+            <!-- CUSTOM INTERVAL ADDER -->
+            <div class="bg-light border rounded p-2 mb-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-sm-3">
+                        <label class="form-label small text-muted mb-1">Day</label>
+                        <select class="form-select form-select-sm" id="customDay">
+                            {% for d in days %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-sm-3">
+                        <label class="form-label small text-muted mb-1">Start Time</label>
+                        <select class="form-select form-select-sm" id="customStart">
+                            {% for h in hours %}<option value="{{ h }}">{{ "%02d:00"|format(h) }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-sm-3">
+                        <label class="form-label small text-muted mb-1">End Time</label>
+                        <select class="form-select form-select-sm" id="customEnd">
+                            {% for h in range(9, 23) %}<option value="{{ h }}" {{ 'selected' if h == 10 else '' }}>{{ "%02d:00"|format(h) }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-sm-3">
+                        <button type="button" class="btn btn-dark btn-sm w-100" onclick="applyCustomInterval()">
+                            <i class="bi bi-plus-lg me-1"></i>Add Interval
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- DRAG-TO-SELECT TIME GRID -->
             <div class="table-responsive">
-                <table class="table table-bordered table-sm text-center align-middle mb-0">
+                <table class="table table-bordered table-sm text-center align-middle mb-0" id="dragGrid">
                     <thead class="table-light">
-                        <tr><th>Hour</th>{% for d in days %}<th>{{ d }}</th>{% endfor %}</tr>
+                        <tr><th style="width: 85px;">Time</th>{% for d in days %}<th>{{ d }}</th>{% endfor %}</tr>
                     </thead>
                     <tbody>
                     {% for h in hours %}
                         <tr>
-                            <td class="fw-semibold small text-muted">{{ "%02d:00"|format(h) }}</td>
+                            <td class="fw-semibold small text-muted bg-light">{{ "%02d:00"|format(h) }} - {{ "%02d:00"|format(h+1) }}</td>
                             {% for d in days %}
-                            <td>
-                                <input class="form-check-input slot-checkbox" type="checkbox" name="slots" value="{{ d }}-{{ h }}">
+                            <td class="slot-cell" data-slot="{{ d }}-{{ h }}">
+                                <input class="d-none slot-checkbox" type="checkbox" name="slots" value="{{ d }}-{{ h }}">
                             </td>
                             {% endfor %}
                         </tr>
@@ -70,19 +119,62 @@
 
 <script>
 const savedSlotsByMember = {{ member_slots | tojson }};
+let isDragging = false;
+let dragState = true;
+
+function setCellSelected(cell, selected) {
+    const cb = cell.querySelector('.slot-checkbox');
+    cb.checked = selected;
+    cell.classList.toggle('selected', selected);
+}
 
 function loadMemberSlots() {
     const memberId = document.getElementById('memberSelect').value;
     const activeSet = new Set(savedSlotsByMember[memberId] || []);
-    document.querySelectorAll('.slot-checkbox').forEach(cb => {
-        cb.checked = activeSet.has(cb.value);
+    document.querySelectorAll('.slot-cell').forEach(cell => {
+        setCellSelected(cell, activeSet.has(cell.dataset.slot));
     });
 }
 
 function clearAllSlots() {
-    document.querySelectorAll('.slot-checkbox').forEach(cb => cb.checked = false);
+    document.querySelectorAll('.slot-cell').forEach(cell => setCellSelected(cell, false));
 }
 
-document.addEventListener('DOMContentLoaded', loadMemberSlots);
+function applyCustomInterval() {
+    const day = document.getElementById('customDay').value;
+    const start = parseInt(document.getElementById('customStart').value, 10);
+    const end = parseInt(document.getElementById('customEnd').value, 10);
+    if (end <= start) {
+        alert('End time must be after start time.');
+        return;
+    }
+    for (let h = start; h < end; h++) {
+        const cell = document.querySelector(`.slot-cell[data-slot="${day}-${h}"]`);
+        if (cell) setCellSelected(cell, true);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadMemberSlots();
+
+    document.querySelectorAll('.slot-cell').forEach(cell => {
+        cell.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            isDragging = true;
+            const cb = cell.querySelector('.slot-checkbox');
+            dragState = !cb.checked;
+            setCellSelected(cell, dragState);
+        });
+        cell.addEventListener('mouseenter', () => {
+            if (isDragging) {
+                setCellSelected(cell, dragState);
+            }
+        });
+    });
+
+    document.addEventListener('mouseup', () => {
+        isDragging = false;
+    });
+});
 </script>
 {% endblock %}

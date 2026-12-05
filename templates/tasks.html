@@ -3,7 +3,7 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <div>
         <h3 class="fw-bold mb-0">Task & Workload Balancer</h3>
-        <small class="text-muted">Distribute weighted tasks and detect overdue bottlenecks early.</small>
+        <small class="text-muted">Assign jobdesks, track completion, and nudge teammates via WhatsApp or Email.</small>
     </div>
     <div class="text-end" style="min-width: 200px;">
         <div class="small fw-semibold mb-1">Sprint Completion: {{ completion_pct }}%</div>
@@ -16,6 +16,7 @@
 {% if workload_stats %}
 <div class="row g-3 mb-4">
     {% for w in workload_stats %}
+    {% set rem = reminders.get(w.id, {}) %}
     <div class="col-sm-6 col-md-3">
         <div class="card h-100 p-3">
             <div class="d-flex justify-content-between align-items-center">
@@ -30,6 +31,22 @@
                 <span class="badge bg-danger ms-1">{{ w.overdue_count }} Overdue</span>
                 {% endif %}
             </small>
+            {% if rem.has_phone or rem.has_email %}
+            <div class="mt-2 pt-2 border-top d-flex gap-1">
+                {% if rem.has_phone %}
+                <a href="{{ rem.wa_url }}" target="_blank" class="btn btn-outline-success btn-sm py-0 flex-fill">
+                    <i class="bi bi-whatsapp me-1"></i>Nudge WA
+                </a>
+                {% endif %}
+                {% if rem.has_email %}
+                <form method="POST" action="/remind/{{ w.id }}" class="flex-fill">
+                    <button class="btn btn-outline-primary btn-sm py-0 w-100">
+                        <i class="bi bi-envelope me-1"></i>Email
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
         </div>
     </div>
     {% endfor %}
@@ -37,11 +54,11 @@
 {% endif %}
 
 <div class="card mb-4">
-    <div class="card-header fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i>Assign New Task</div>
+    <div class="card-header fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i>Assign New Jobdesk</div>
     <div class="card-body">
         <form method="POST" class="row g-2">
             <input type="hidden" name="action" value="add">
-            <div class="col-md-4"><input class="form-control" name="title" placeholder="Task description (e.g. Build Login UI)" required></div>
+            <div class="col-md-4"><input class="form-control" name="title" placeholder="Task description (e.g. Draft Chapter 2 Report)" required></div>
             <div class="col-md-3">
                 <select class="form-select" name="assignee_id" required>
                     {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
