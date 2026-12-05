@@ -1,88 +1,221 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-3">
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
-        <h2 class="mb-0">{{ project.name }}</h2>
-        <small class="text-muted">Repo: <strong>{{ project.github_owner }}/{{ project.github_repo }}</strong> | Deadline: {{ project.deadline }}</small>
+        <h2 class="fw-bold mb-1">{{ project.name }}</h2>
+        <div class="text-muted small d-flex align-items-center gap-3">
+            <span>
+                <i class="bi bi-github me-1"></i>
+                <a href="https://github.com/{{ project.github_owner }}/{{ project.github_repo }}" target="_blank" class="text-decoration-none fw-semibold">
+                    {{ project.github_owner }}/{{ project.github_repo }}
+                </a>
+            </span>
+            <span><i class="bi bi-calendar-event me-1"></i> Deadline: <strong>{{ project.deadline }}</strong></span>
+        </div>
     </div>
+    <a href="/" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-clockwise me-1"></i> Sync GitHub Now
+    </a>
 </div>
 
 {% if api_error %}
-<div class="alert alert-warning">{{ api_error }}</div>
+<div class="alert alert-warning d-flex align-items-center gap-2">
+    <i class="bi bi-exclamation-triangle-fill"></i> {{ api_error }}
+</div>
 {% endif %}
 
-<div class="row g-4 mb-4">
-    <div class="col-md-7">
-        <div class="card shadow-sm h-100">
-            <div class="card-header fw-bold">GitHub Contribution & Anti-Matil Monitor</div>
-            <div class="card-body">
-                <table class="table table-sm align-middle">
-                    <thead>
-                        <tr><th>Member</th><th>GitHub</th><th>Commits</th><th>Share</th><th>Status</th><th>Action</th></tr>
-                    </thead>
-                    <tbody>
-                    {% for g in github_stats %}
-                        <tr>
-                            <td>{{ g.name }}</td>
-                            <td>@{{ g.github_username }}</td>
-                            <td>{{ g.commit_count }}</td>
-                            <td>{{ g.percentage }}%</td>
-                            <td><span class="badge bg-{{ 'danger' if 'At Risk' in g.status else 'success' }}">{{ g.status }}</span></td>
-                            <td>
-                                <form method="POST" action="/setup" class="d-inline">
-                                    <input type="hidden" name="action" value="delete_member">
-                                    <input type="hidden" name="member_id" value="{{ g.id }}">
-                                    <button class="btn btn-outline-danger btn-sm py-0">Remove</button>
-                                </form>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
+<!-- KPI SUMMARY CARDS -->
+<div class="row g-3 mb-4">
+    <div class="col-sm-6 col-xl-3">
+        <div class="card kpi-card p-3">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Deadline Countdown</div>
+                    <h3 class="fw-bold mb-0 mt-1 {{ 'text-danger' if kpis.days_left <= 3 else 'text-dark' }}">
+                        {{ kpis.days_left if kpis.days_left >= 0 else 0 }} Days
+                    </h3>
+                </div>
+                <div class="kpi-icon bg-primary bg-opacity-10 text-primary"><i class="bi bi-hourglass-split"></i></div>
             </div>
         </div>
     </div>
-    <div class="col-md-5">
-        <div class="card shadow-sm h-100">
-            <div class="card-header fw-bold">Commits vs. Task Weight</div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card kpi-card p-3">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Tracked Commits</div>
+                    <h3 class="fw-bold mb-0 mt-1">{{ kpis.total_commits }}</h3>
+                </div>
+                <div class="kpi-icon bg-dark bg-opacity-10 text-dark"><i class="bi bi-git"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card kpi-card p-3">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Task Completion</div>
+                    <h3 class="fw-bold mb-0 mt-1 text-success">{{ kpis.completion_pct }}%</h3>
+                    <small class="text-muted">{{ kpis.done_tasks }}/{{ kpis.total_tasks }} tasks done</small>
+                </div>
+                <div class="kpi-icon bg-success bg-opacity-10 text-success"><i class="bi bi-check2-circle"></i></div>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-6 col-xl-3">
+        <div class="card kpi-card p-3">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="text-muted small fw-semibold text-uppercase">Anti-Matil Alerts</div>
+                    <h3 class="fw-bold mb-0 mt-1 {{ 'text-danger' if kpis.at_risk_count > 0 else 'text-success' }}">
+                        {{ kpis.at_risk_count }} At Risk
+                    </h3>
+                </div>
+                <div class="kpi-icon {{ 'bg-danger text-danger' if kpis.at_risk_count > 0 else 'bg-success text-success' }} bg-opacity-10">
+                    <i class="bi bi-person-exclamation"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MAIN ANALYTICS ROW -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-7">
+        <div class="card h-100">
+            <div class="card-header fw-bold d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-people-fill text-primary me-2"></i>GitHub Contribution & Anti-Matil Monitor</span>
+                <span class="badge bg-light text-dark border">{{ github_stats|length }} Members</span>
+            </div>
             <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light">
+                            <tr><th>Member</th><th>GitHub</th><th>Commits</th><th>Share</th><th>Status</th><th>Action</th></tr>
+                        </thead>
+                        <tbody>
+                        {% for g in github_stats %}
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">{{ g.name }}</div>
+                                    {% if g.role %}<small class="text-muted">{{ g.role }}</small>{% endif %}
+                                </td>
+                                <td><a href="https://github.com/{{ g.github_username }}" target="_blank" class="text-decoration-none">@{{ g.github_username }}</a></td>
+                                <td class="fw-bold">{{ g.commit_count }}</td>
+                                <td>{{ g.percentage }}%</td>
+                                <td>
+                                    <span class="badge rounded-pill bg-{{ 'danger' if 'At Risk' in g.status else 'success' }}">
+                                        {{ g.status }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <form method="POST" action="/setup" class="d-inline">
+                                        <input type="hidden" name="action" value="delete_member">
+                                        <input type="hidden" name="member_id" value="{{ g.id }}">
+                                        <button class="btn btn-outline-danger btn-sm py-0" title="Remove Member">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr><td colspan="6" class="text-center text-muted py-3">No team members added yet.</td></tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header fw-bold"><i class="bi bi-bar-chart-fill text-success me-2"></i>Commits vs. Task Weight</div>
+            <div class="card-body d-flex align-items-center">
                 <canvas id="contribChart"></canvas>
             </div>
         </div>
     </div>
 </div>
 
+<!-- RECENT COMMITS & SETTINGS ROW -->
 <div class="row g-4">
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-header fw-bold">Project & Repository Settings</div>
-            <div class="card-body">
-                <form method="POST" action="/setup">
-                    <input type="hidden" name="action" value="update_project">
-                    <div class="mb-2"><input class="form-control" name="name" value="{{ project.name }}" placeholder="Project Name" required></div>
-                    <div class="row g-2 mb-2">
-                        <div class="col"><input class="form-control" name="github_owner" value="{{ project.github_owner }}" placeholder="Owner or Full Repo URL" required></div>
-                        <div class="col"><input class="form-control" name="github_repo" value="{{ project.github_repo }}" placeholder="Repo Name (if not URL)"></div>
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header fw-bold"><i class="bi bi-clock-history text-dark me-2"></i>Live Recent Commits</div>
+            <ul class="list-group list-group-flush">
+                {% for c in recent_commits %}
+                <li class="list-group-item">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <a href="{{ c.url }}" target="_blank" class="fw-semibold text-dark text-decoration-none d-block">
+                                {{ c.message }}
+                            </a>
+                            <small class="text-muted">@{{ c.author }} • {{ c.date }}</small>
+                        </div>
+                        <span class="badge bg-light text-dark border font-monospace">{{ c.sha }}</span>
                     </div>
-                    <div class="mb-2"><input type="date" class="form-control" name="deadline" value="{{ project.deadline }}" required></div>
-                    <button class="btn btn-primary btn-sm">Save Project</button>
-                </form>
-            </div>
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted">No recent commits fetched from GitHub.</li>
+                {% endfor %}
+            </ul>
         </div>
     </div>
-    <div class="col-md-6">
-        <div class="card shadow-sm">
-            <div class="card-header fw-bold">Add Team Member</div>
-            <div class="card-body">
-                <form method="POST" action="/setup">
-                    <input type="hidden" name="action" value="add_member">
-                    <div class="mb-2"><input class="form-control" name="member_name" placeholder="Full Name" required></div>
-                    <div class="row g-2 mb-2">
-                        <div class="col"><input class="form-control" name="github_username" placeholder="GitHub Username" required></div>
-                        <div class="col"><input class="form-control" name="role" placeholder="Assigned Module" required></div>
+
+    <div class="col-lg-7">
+        <div class="row g-4">
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header fw-bold"><i class="bi bi-gear-fill text-secondary me-2"></i>Repository Settings</div>
+                    <div class="card-body">
+                        <form method="POST" action="/setup">
+                            <input type="hidden" name="action" value="update_project">
+                            <div class="mb-2">
+                                <label class="form-label small text-muted mb-1">Project Name</label>
+                                <input class="form-control form-control-sm" name="name" value="{{ project.name }}" required>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col">
+                                    <label class="form-label small text-muted mb-1">Owner or URL</label>
+                                    <input class="form-control form-control-sm" name="github_owner" value="{{ project.github_owner }}" required>
+                                </div>
+                                <div class="col">
+                                    <label class="form-label small text-muted mb-1">Repo Name</label>
+                                    <input class="form-control form-control-sm" name="github_repo" value="{{ project.github_repo }}">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted mb-1">Target Deadline</label>
+                                <input type="date" class="form-control form-control-sm" name="deadline" value="{{ project.deadline }}" required>
+                            </div>
+                            <button class="btn btn-primary btn-sm w-100">Save Project</button>
+                        </form>
                     </div>
-                    <button class="btn btn-dark btn-sm">Add Member</button>
-                </form>
+                </div>
+            </div>
+
+            <div class="col-md-6">
+                <div class="card h-100">
+                    <div class="card-header fw-bold"><i class="bi bi-person-plus-fill text-primary me-2"></i>Add Team Member</div>
+                    <div class="card-body">
+                        <form method="POST" action="/setup">
+                            <input type="hidden" name="action" value="add_member">
+                            <div class="mb-2">
+                                <label class="form-label small text-muted mb-1">Full Name</label>
+                                <input class="form-control form-control-sm" name="member_name" placeholder="e.g. Raya Mecca" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label small text-muted mb-1">GitHub Username</label>
+                                <input class="form-control form-control-sm" name="github_username" placeholder="e.g. warmteax" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label small text-muted mb-1">Assigned Module</label>
+                                <input class="form-control form-control-sm" name="role" placeholder="e.g. Backend & API" required>
+                            </div>
+                            <button class="btn btn-dark btn-sm w-100">Add Member</button>
+                        </form>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -95,9 +228,14 @@ new Chart(document.getElementById('contribChart'), {
     data: {
         labels: {{ chart_labels | tojson }},
         datasets: [
-            { label: 'GitHub Commits', data: {{ commit_counts | tojson }}, backgroundColor: '#0d6efd' },
-            { label: 'Task Weight', data: {{ task_weights | tojson }}, backgroundColor: '#198754' }
+            { label: 'GitHub Commits', data: {{ commit_counts | tojson }}, backgroundColor: '#3b82f6', borderRadius: 6 },
+            { label: 'Task Weight', data: {{ task_weights | tojson }}, backgroundColor: '#10b981', borderRadius: 6 }
         ]
+    },
+    options: {
+        responsive: true,
+        plugins: { legend: { position: 'bottom' } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
     }
 });
 </script>

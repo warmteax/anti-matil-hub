@@ -1,40 +1,49 @@
 {% extends "base.html" %}
 {% block content %}
-<h3 class="mb-3">Task & Workload Balancer</h3>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h3 class="fw-bold mb-0">Task & Workload Balancer</h3>
+        <small class="text-muted">Distribute weighted tasks and detect overdue bottlenecks early.</small>
+    </div>
+    <div class="text-end" style="min-width: 200px;">
+        <div class="small fw-semibold mb-1">Sprint Completion: {{ completion_pct }}%</div>
+        <div class="progress" style="height: 8px;">
+            <div class="progress-bar bg-success" style="width: {{ completion_pct }}%;"></div>
+        </div>
+    </div>
+</div>
 
-{% set summary = workload_summary if workload_summary is defined else (workload if workload is defined else []) %}
-{% if summary %}
+{% if workload_stats %}
 <div class="row g-3 mb-4">
-    {% for w in summary %}
-    <div class="col-md-3">
-        <div class="card shadow-sm h-100">
-            <div class="card-body py-2 px-3">
-                <div class="d-flex justify-content-between align-items-center">
-                    <strong>{{ w.name }}</strong>
-                    <span class="badge bg-{{ 'danger' if w.status == 'Overloaded' else ('warning text-dark' if w.status == 'Under-contributing' else 'success') }}">
-                        {{ w.status }}
-                    </span>
-                </div>
-                <small class="text-muted d-block mt-1">
-                    Weight: <strong>{{ w.total_weight }}</strong> ({{ w.done_count }}/{{ w.task_count }} done)
-                    {% if w.overdue_count > 0 %}
-                    • <span class="text-danger fw-bold">{{ w.overdue_count }} overdue</span>
-                    {% endif %}
-                </small>
+    {% for w in workload_stats %}
+    <div class="col-sm-6 col-md-3">
+        <div class="card h-100 p-3">
+            <div class="d-flex justify-content-between align-items-center">
+                <strong class="text-truncate">{{ w.name }}</strong>
+                <span class="badge rounded-pill bg-{{ 'danger' if w.status == 'Overloaded' else ('warning text-dark' if w.status == 'Under-contributing' else 'success') }}">
+                    {{ w.status }}
+                </span>
             </div>
+            <small class="text-muted d-block mt-2">
+                Weight: <strong>{{ w.total_weight }} pts</strong> • {{ w.done_count }}/{{ w.task_count }} done
+                {% if w.overdue_count > 0 %}
+                <span class="badge bg-danger ms-1">{{ w.overdue_count }} Overdue</span>
+                {% endif %}
+            </small>
         </div>
     </div>
     {% endfor %}
 </div>
 {% endif %}
 
-<div class="card shadow-sm mb-4">
+<div class="card mb-4">
+    <div class="card-header fw-bold"><i class="bi bi-plus-circle text-primary me-2"></i>Assign New Task</div>
     <div class="card-body">
         <form method="POST" class="row g-2">
             <input type="hidden" name="action" value="add">
-            <div class="col-md-4"><input class="form-control" name="title" placeholder="Task description" required></div>
+            <div class="col-md-4"><input class="form-control" name="title" placeholder="Task description (e.g. Build Login UI)" required></div>
             <div class="col-md-3">
-                <select class="form-select" name="assignee_id">
+                <select class="form-select" name="assignee_id" required>
                     {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
                 </select>
             </div>
@@ -45,43 +54,51 @@
                     <option value="5">Weight: 5 (Hard)</option>
                 </select>
             </div>
-            <div class="col-md-2"><input type="date" class="form-control" name="due_date" required></div>
+            <div class="col-md-2"><input type="date" class="form-control" name="due_date" value="{{ today_str }}" required></div>
             <div class="col-md-1"><button class="btn btn-primary w-100">Add</button></div>
         </form>
     </div>
 </div>
 
-<table class="table bg-white shadow-sm align-middle">
-    <thead>
-        <tr><th>Task</th><th>Assignee</th><th>Weight</th><th>Due</th><th>Status</th><th>Action</th></tr>
-    </thead>
-    <tbody>
-    {% for t in tasks %}
-        <tr>
-            <td>{{ t.title }}</td>
-            <td>{{ t.assignee_name }}</td>
-            <td><span class="badge bg-secondary">{{ t.weight }}</span></td>
-            <td>{{ t.due_date }}</td>
-            <td>
-                <form method="POST" class="d-flex gap-1">
-                    <input type="hidden" name="action" value="status">
-                    <input type="hidden" name="task_id" value="{{ t.id }}">
-                    {% for st in ['Todo', 'Doing', 'Done'] %}
-                    <button name="status" value="{{ st }}" class="btn btn-sm btn-{{ 'success' if t.status == st else 'outline-secondary' }}">{{ st }}</button>
-                    {% endfor %}
-                </form>
-            </td>
-            <td>
-                <form method="POST" class="d-inline">
-                    <input type="hidden" name="action" value="delete">
-                    <input type="hidden" name="task_id" value="{{ t.id }}">
-                    <button class="btn btn-sm btn-outline-danger">Delete</button>
-                </form>
-            </td>
-        </tr>
-    {% else %}
-        <tr><td colspan="6" class="text-center text-muted py-3">No tasks assigned yet.</td></tr>
-    {% endfor %}
-    </tbody>
-</table>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr><th>Task</th><th>Assignee</th><th>Weight</th><th>Due Date</th><th>Status</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+            {% for t in tasks %}
+                {% set is_overdue = t.due_date and t.due_date < today_str and t.status != 'Done' %}
+                <tr class="{{ 'table-danger' if is_overdue else '' }}">
+                    <td class="fw-medium">{{ t.title }}</td>
+                    <td>{{ t.assignee_name or 'Unassigned' }}</td>
+                    <td><span class="badge bg-secondary">{{ t.weight }} pts</span></td>
+                    <td>
+                        {{ t.due_date }}
+                        {% if is_overdue %}<span class="badge bg-danger ms-1">Overdue</span>{% endif %}
+                    </td>
+                    <td>
+                        <form method="POST" class="d-flex gap-1">
+                            <input type="hidden" name="action" value="status">
+                            <input type="hidden" name="task_id" value="{{ t.id }}">
+                            {% for st in ['Todo', 'Doing', 'Done'] %}
+                            <button name="status" value="{{ st }}" class="btn btn-sm btn-{{ 'success' if t.status == st else 'outline-secondary' }}">{{ st }}</button>
+                            {% endfor %}
+                        </form>
+                    </td>
+                    <td>
+                        <form method="POST" class="d-inline">
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="task_id" value="{{ t.id }}">
+                            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+            {% else %}
+                <tr><td colspan="6" class="text-center text-muted py-4">No tasks assigned yet. Add your first task above!</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
 {% endblock %}

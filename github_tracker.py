@@ -55,6 +55,7 @@ def fetch_member_contributions(owner, repo, members):
         results.append({
             "id": m["id"],
             "name": m["name"],
+            "role": m.get("role", ""),
             "github_username": m["github_username"],
             "commit_count": count,
             "percentage": percentage,
@@ -64,11 +65,43 @@ def fetch_member_contributions(owner, repo, members):
     return results, None
 
 
+def fetch_recent_commits(owner, repo, limit=5):
+    url = f"https://api.github.com/repos/{owner}/{repo}/commits?per_page={limit}"
+    headers = {"Accept": "application/vnd.github+json"}
+    try:
+        response = requests.get(url, headers=headers, timeout=8)
+        if response.status_code != 200:
+            return []
+        items = response.json()
+    except requests.RequestException:
+        return []
+
+    feed = []
+    for item in items:
+        commit_info = item.get("commit", {})
+        author_obj = item.get("author") or {}
+        login = author_obj.get("login") or commit_info.get("author", {}).get("name", "unknown")
+        raw_date = commit_info.get("author", {}).get("date", "")
+        short_date = raw_date.replace("T", " ").replace("Z", " UTC")[:16] if raw_date else ""
+        first_line = (commit_info.get("message") or "").splitlines()[0]
+
+        feed.append({
+            "sha": (item.get("sha") or "")[:7],
+            "message": first_line,
+            "author": login,
+            "avatar_url": author_obj.get("avatar_url", ""),
+            "date": short_date,
+            "url": item.get("html_url", "#"),
+        })
+    return feed
+
+
 def _empty_stats(members):
     return [
         {
             "id": m["id"],
             "name": m["name"],
+            "role": m.get("role", ""),
             "github_username": m["github_username"],
             "commit_count": 0,
             "percentage": 0.0,

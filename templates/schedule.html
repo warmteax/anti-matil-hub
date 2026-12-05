@@ -1,55 +1,88 @@
 {% extends "base.html" %}
 {% block content %}
-<h3 class="mb-3">Meeting Time Overlap Finder</h3>
+<div class="mb-3">
+    <h3 class="fw-bold mb-0">Meeting Time Overlap Finder</h3>
+    <small class="text-muted">Select your name to view or update your weekly free hours.</small>
+</div>
+
 <div class="row g-4">
-    <div class="col-md-8">
-        <form method="POST" class="card shadow-sm p-3">
-            <div class="mb-3">
-                <label class="form-label fw-bold">Select Your Name:</label>
-                <select class="form-select" name="member_id">
-                    {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
-                </select>
+    <div class="col-lg-8">
+        <form method="POST" class="card p-3">
+            <div class="row g-2 align-items-end mb-3">
+                <div class="col-md-7">
+                    <label class="form-label fw-bold mb-1">Select Team Member:</label>
+                    <select class="form-select" id="memberSelect" name="member_id" onchange="loadMemberSlots()">
+                        {% for m in members %}<option value="{{ m.id }}">{{ m.name }}</option>{% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-5 d-flex gap-2 justify-content-md-end">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" onclick="clearAllSlots()">Clear Grid</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-3">Save Free Slots</button>
+                </div>
             </div>
+
             <div class="table-responsive">
-                <table class="table table-bordered table-sm text-center">
-                    <thead><tr><th>Hour</th>{% for d in days %}<th>{{ d }}</th>{% endfor %}</tr></thead>
+                <table class="table table-bordered table-sm text-center align-middle mb-0">
+                    <thead class="table-light">
+                        <tr><th>Hour</th>{% for d in days %}<th>{{ d }}</th>{% endfor %}</tr>
+                    </thead>
                     <tbody>
                     {% for h in hours %}
                         <tr>
-                            <td>{{ "%02d:00"|format(h) }}</td>
+                            <td class="fw-semibold small text-muted">{{ "%02d:00"|format(h) }}</td>
                             {% for d in days %}
-                            <td><input type="checkbox" name="slots" value="{{ d }}-{{ h }}"></td>
+                            <td>
+                                <input class="form-check-input slot-checkbox" type="checkbox" name="slots" value="{{ d }}-{{ h }}">
+                            </td>
                             {% endfor %}
                         </tr>
                     {% endfor %}
                     </tbody>
                 </table>
             </div>
-            <button class="btn btn-primary">Save My Free Slots</button>
         </form>
     </div>
-    <div class="col-md-4">
-        <div class="card shadow-sm">
-            <div class="card-header fw-bold">Top Matching Meeting Windows</div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header fw-bold"><i class="bi bi-stars text-warning me-2"></i>Top Matching Windows</div>
             <ul class="list-group list-group-flush">
-                {% for s in best_slots %}
+                {% for s in best_slots[:12] %}
                 <li class="list-group-item {{ 'list-group-item-success' if s.is_unanimous else '' }}">
                     <div class="d-flex justify-content-between align-items-center">
                         <strong>{{ s.day }} ({{ s.time_label }})</strong>
-                        <span class="badge bg-{{ 'success' if s.is_unanimous else 'primary' }}">
+                        <span class="badge rounded-pill bg-{{ 'success' if s.is_unanimous else 'primary' }}">
                             {{ s.count }}/{{ s.total }} ({{ s.percentage }}%)
                         </span>
                     </div>
-                    <small class="text-dark d-block mt-1">Available: {{ s.available_members | join(', ') }}</small>
+                    <small class="text-dark d-block mt-1"><i class="bi bi-check-circle-fill text-success me-1"></i>{{ s.available_members | join(', ') }}</small>
                     {% if s.missing_members %}
-                    <small class="text-muted d-block">Missing: {{ s.missing_members | join(', ') }}</small>
+                    <small class="text-muted d-block"><i class="bi bi-dash-circle me-1"></i>Missing: {{ s.missing_members | join(', ') }}</small>
                     {% endif %}
                 </li>
                 {% else %}
-                <li class="list-group-item text-muted">No availability submitted yet.</li>
+                <li class="list-group-item text-muted py-4 text-center">No availability submitted yet.</li>
                 {% endfor %}
             </ul>
         </div>
     </div>
 </div>
+
+<script>
+const savedSlotsByMember = {{ member_slots | tojson }};
+
+function loadMemberSlots() {
+    const memberId = document.getElementById('memberSelect').value;
+    const activeSet = new Set(savedSlotsByMember[memberId] || []);
+    document.querySelectorAll('.slot-checkbox').forEach(cb => {
+        cb.checked = activeSet.has(cb.value);
+    });
+}
+
+function clearAllSlots() {
+    document.querySelectorAll('.slot-checkbox').forEach(cb => cb.checked = false);
+}
+
+document.addEventListener('DOMContentLoaded', loadMemberSlots);
+</script>
 {% endblock %}
