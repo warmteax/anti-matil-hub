@@ -1,6 +1,7 @@
+from datetime import datetime
+import os
 import sqlite3
 
-import os
 DB_NAME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "project_hub.db")
 
 
@@ -27,7 +28,8 @@ def init_db():
             github_owner TEXT NOT NULL,
             github_repo TEXT NOT NULL,
             deadline TEXT NOT NULL,
-            project_type TEXT DEFAULT 'github'
+            project_type TEXT DEFAULT 'github',
+            team_pin TEXT DEFAULT ''
         )
     """)
 
@@ -64,20 +66,44 @@ def init_db():
         )
     """)
 
-    # Safely migrate existing SQLite databases without losing data
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS activity_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+
     _ensure_column(cur, "projects", "project_type", "TEXT DEFAULT 'github'")
+    _ensure_column(cur, "projects", "team_pin", "TEXT DEFAULT ''")
     _ensure_column(cur, "members", "email", "TEXT DEFAULT ''")
     _ensure_column(cur, "members", "phone", "TEXT DEFAULT ''")
 
     cur.execute("SELECT COUNT(*) FROM projects")
     if cur.fetchone()[0] == 0:
         cur.execute(
-            "INSERT INTO projects (name, github_owner, github_repo, deadline, project_type) VALUES (?, ?, ?, ?, ?)",
-            ("DDP1 Anti-Matil Hub", "warmteax", "anti-matil-hub", "2026-12-10", "github"),
+            "INSERT INTO projects (name, github_owner, github_repo, deadline, project_type, team_pin) VALUES (?, ?, ?, ?, ?, ?)",
+            ("DDP1 Anti-Matil Hub", "warmteax", "anti-matil-hub", "2026-12-10", "github", ""),
         )
 
     conn.commit()
     conn.close()
+
+
+def log_activity(message):
+    conn = get_db()
+    ts = datetime.now().strftime("%b %d, %H:%M")
+    conn.execute("INSERT INTO activity_logs (message, created_at) VALUES (?, ?)", (message, ts))
+    conn.execute("DELETE FROM activity_logs WHERE id NOT IN (SELECT id FROM activity_logs ORDER BY id DESC LIMIT 25)")
+    conn.commit()
+    conn.close()
+
+
+def get_recent_activities(limit=8):
+    conn = get_db()
+    rows = conn.execute("SELECT * FROM activity_logs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 def get_project():
@@ -87,11 +113,11 @@ def get_project():
     return dict(project) if project else None
 
 
-def update_project(name, github_owner, github_repo, deadline, project_type="github"):
+def update_project(name, github_owner, github_repo, deadline, project_type="github", team_pin=""):
     conn = get_db()
     conn.execute(
-        "UPDATE projects SET name = ?, github_owner = ?, github_repo = ?, deadline = ?, project_type = ? WHERE id = 1",
-        (name, github_owner, github_repo, deadline, project_type),
+        "UPDATE projects SET name = ?, github_owner = ?, github_repo = ?, deadline = ?, project_type = ?, team_pin = ? WHERE id = 1",
+        (name, github_owner, github_repo, deadline, project_type, team_pin),
     )
     conn.commit()
     conn.close()
@@ -109,6 +135,16 @@ def add_member(name, github_username, role, email="", phone=""):
     conn.execute(
         "INSERT INTO members (name, github_username, role, email, phone) VALUES (?, ?, ?, ?, ?)",
         (name, github_username, role, email, phone),
+    )
+    conn.commit()
+    conn.close()
+
+
+def update_member(member_id, name, github_username, role, email="", phone=""):
+    conn = get_db()
+    conn.execute(
+        "UPDATE members SET name = ?, github_username = ?, role = ?, email = ?, phone = ? WHERE id = ?",
+        (name, github_username, role, email, phone, member_id),
     )
     conn.commit()
     conn.close()
@@ -140,6 +176,16 @@ def add_task(title, assignee_id, weight, due_date):
     conn.execute(
         "INSERT INTO tasks (title, assignee_id, weight, status, due_date) VALUES (?, ?, ?, 'Todo', ?)",
         (title, assignee_id, weight, due_date),
+    )
+    conn.commit()
+    conn.close()
+
+
+def update_task(task_id, title, assignee_id, weight, due_date):
+    conn = get_db()
+    conn.execute(
+        "UPDATE tasks SET title = ?, assignee_id = ?, weight = ?, due_date = ? WHERE id = ?",
+        (title, assignee_id, weight, due_date, task_id),
     )
     conn.commit()
     conn.close()

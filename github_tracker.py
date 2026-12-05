@@ -1,5 +1,14 @@
 from datetime import datetime, timezone
+import os
 import requests
+
+
+def _github_headers():
+    headers = {"Accept": "application/vnd.github+json"}
+    token = os.environ.get("GITHUB_TOKEN", "").strip()
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
 
 
 def fetch_member_contributions(owner, repo, members):
@@ -7,14 +16,13 @@ def fetch_member_contributions(owner, repo, members):
         return _empty_stats(members), None
 
     url = f"https://api.github.com/repos/{owner}/{repo}/commits?per_page=100"
-    headers = {"Accept": "application/vnd.github+json"}
 
     try:
-        response = requests.get(url, headers=headers, timeout=10)
+        response = requests.get(url, headers=_github_headers(), timeout=10)
         if response.status_code == 404:
             return _empty_stats(members), f"Repository '{owner}/{repo}' not found or is private."
         if response.status_code == 403:
-            return _empty_stats(members), "GitHub API rate limit exceeded. Try again in a few minutes."
+            return _empty_stats(members), "GitHub API rate limit exceeded. Set GITHUB_TOKEN in WSGI or wait a few minutes."
         response.raise_for_status()
         commits = response.json()
     except requests.RequestException as exc:
@@ -23,7 +31,6 @@ def fetch_member_contributions(owner, repo, members):
     commit_counts = {}
     last_commit_dates = {}
 
-    # Build lookup aliases for each member (github_username, full name, email prefix)
     alias_to_member_id = {}
     for m in members:
         mid = m["id"]
@@ -52,7 +59,6 @@ def fetch_member_contributions(owner, repo, members):
                 matched_id = alias_to_member_id[cand]
                 break
 
-        # Fallback: if repo owner matches member's github_username and commit has unlinked local WSL email
         if matched_id is None and not author_obj.get("login"):
             owner_clean = owner.strip().lower()
             if owner_clean in alias_to_member_id:
@@ -76,14 +82,8 @@ def fetch_member_contributions(owner, repo, members):
         mid = m["id"]
         count = commit_counts.get(mid, 0)
         percentage = round((count / total_team_commits) * 100, 1) if total_team_commits > 0 else 0.0
-
         last_date = last_commit_dates.get(mid)
-        if count == 0:
-            status = "At Risk (0 Commits)"
-        elif last_date and (now - last_date).days > 3:
-            status = f"At Risk ({(now - last_date).days}d Idle)"
-        else:
-            status = "Active"
+        idle_days = (now - last_date).days if last_date else None
 
         results.append({
             "id": mid,
@@ -93,8 +93,8 @@ def fetch_member_contributions(owner, repo, members):
             "email": m.get("email", ""),
             "phone": m.get("phone", ""),
             "commit_count": count,
-            "percentage": percentage,
-            "status": status,
+            "commit_share": percentage,
+            "idle_days": idle_days,
         })
 
     return results, None
@@ -104,9 +104,8 @@ def fetch_recent_commits(owner, repo, limit=5):
     if not owner or not repo:
         return []
     url = f"https://api.github.com/repos/{owner}/{repo}/commits?per_page={limit}"
-    headers = {"Accept": "application/vnd.github+json"}
     try:
-        response = requests.get(url, headers=headers, timeout=8)
+        response = requests.get(url, headers=_github_headers(), timeout=8)
         if response.status_code != 200:
             return []
         items = response.json()
@@ -142,8 +141,8 @@ def _empty_stats(members):
             "email": m.get("email", ""),
             "phone": m.get("phone", ""),
             "commit_count": 0,
-            "percentage": 0.0,
-            "status": "At Risk (No Data)",
+            "commit_share": 0.0,
+            "idle_days": None,
         }
         for m in members
     ]

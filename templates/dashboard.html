@@ -2,11 +2,17 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
     <div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
             <h2 class="fw-bold mb-0">{{ project.name }}</h2>
             <span class="badge bg-{{ 'dark' if is_github_project else 'info text-dark' }}">
                 {{ 'GitHub + Task Tracking' if is_github_project else 'General Team Project' }}
             </span>
+            {% if pin_enabled %}
+            <span class="badge bg-{{ 'success' if unlocked else 'warning text-dark' }}">
+                <i class="bi bi-{{ 'unlock-fill' if unlocked else 'lock-fill' }} me-1"></i>
+                {{ 'Unlocked' if unlocked else 'Read-Only (PIN Required)' }}
+            </span>
+            {% endif %}
         </div>
         <div class="text-muted small d-flex flex-wrap align-items-center gap-3 mt-1">
             {% if is_github_project and project.github_owner and project.github_repo %}
@@ -20,9 +26,25 @@
             <span><i class="bi bi-calendar-event me-1"></i> Deadline: <strong>{{ project.deadline }}</strong></span>
         </div>
     </div>
-    <a href="/" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-arrow-clockwise me-1"></i> Refresh Data
-    </a>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        {% if pin_enabled and not unlocked %}
+        <form method="POST" action="/unlock" class="d-flex gap-1">
+            <input type="password" name="pin" class="form-control form-control-sm" placeholder="Enter Team PIN" style="width: 140px;" required>
+            <button class="btn btn-warning btn-sm fw-semibold">Unlock</button>
+        </form>
+        {% elif pin_enabled and unlocked %}
+        <form method="POST" action="/lock" class="d-inline">
+            <button class="btn btn-outline-secondary btn-sm"><i class="bi bi-lock me-1"></i>Lock</button>
+        </form>
+        {% endif %}
+        <a href="/export/json" class="btn btn-outline-dark btn-sm">
+            <i class="bi bi-download me-1"></i>Backup JSON
+        </a>
+        <a href="/" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+        </a>
+    </div>
 </div>
 
 {% if api_error %}
@@ -51,7 +73,7 @@
             <div class="d-flex align-items-center justify-content-between">
                 <div>
                     <div class="text-muted small fw-semibold text-uppercase">
-                        {{ 'Tracked Commits' if is_github_project else 'Completed Tasks' }}
+                        {{ 'Tracked Commits' if is_github_project else 'Completed Weight' }}
                     </div>
                     <h3 class="fw-bold mb-0 mt-1">{{ kpis.total_commits }}</h3>
                 </div>
@@ -93,7 +115,7 @@
     <div class="col-lg-7">
         <div class="card h-100">
             <div class="card-header fw-bold d-flex justify-content-between align-items-center">
-                <span><i class="bi bi-people-fill text-primary me-2"></i>Team Accountability & Anti-Matil Monitor</span>
+                <span><i class="bi bi-people-fill text-primary me-2"></i>Team Accountability & Hybrid Fairness</span>
                 <span class="badge bg-light text-dark border">{{ github_stats|length }} Members</span>
             </div>
             <div class="card-body">
@@ -102,10 +124,10 @@
                         <thead class="table-light">
                             <tr>
                                 <th>Member</th>
-                                <th>{{ 'Commits' if is_github_project else 'Done Tasks' }}</th>
-                                <th>Share</th>
+                                <th>{{ 'Commits / Done' if is_github_project else 'Done Tasks' }}</th>
+                                <th>Fairness</th>
                                 <th>Status</th>
-                                <th>Nudge / Action</th>
+                                <th>Action</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -119,8 +141,14 @@
                                         {% if is_github_project and g.github_username %} • @{{ g.github_username }}{% endif %}
                                     </small>
                                 </td>
-                                <td class="fw-bold">{{ g.commit_count }}</td>
-                                <td>{{ g.percentage }}%</td>
+                                <td class="fw-bold">
+                                    {% if is_github_project %}
+                                        {{ g.commit_count }} <span class="text-muted fw-normal small">/ {{ g.done_count }} tasks</span>
+                                    {% else %}
+                                        {{ g.done_count }} ({{ g.completed_weight }} pts)
+                                    {% endif %}
+                                </td>
+                                <td><span class="fw-semibold">{{ g.fairness_score }}%</span></td>
                                 <td>
                                     <span class="badge rounded-pill bg-{{ 'danger' if 'At Risk' in g.status else 'success' }}">
                                         {{ g.status }}
@@ -140,7 +168,21 @@
                                             </button>
                                         </form>
                                         {% endif %}
-                                        <form method="POST" action="/setup" class="d-inline">
+                                        <button type="button"
+                                                class="btn btn-outline-secondary btn-sm py-0"
+                                                title="Edit Member"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#editMemberModal"
+                                                data-id="{{ g.id }}"
+                                                data-name="{{ g.name }}"
+                                                data-role="{{ g.role }}"
+                                                data-github="{{ g.github_username }}"
+                                                data-phone="{{ g.phone }}"
+                                                data-email="{{ g.email }}"
+                                                onclick="populateEditMember(this)">
+                                            <i class="bi bi-pencil"></i>
+                                        </button>
+                                        <form method="POST" action="/setup" class="d-inline" onsubmit="return confirm('Remove {{ g.name }}?')">
                                             <input type="hidden" name="action" value="delete_member">
                                             <input type="hidden" name="member_id" value="{{ g.id }}">
                                             <button class="btn btn-outline-danger btn-sm py-0" title="Remove Member">
@@ -172,11 +214,11 @@
     </div>
 </div>
 
-<!-- SETTINGS & RECENT COMMITS ROW -->
+<!-- ACTIVITY, COMMITS & SETTINGS ROW -->
 <div class="row g-4">
-    {% if is_github_project %}
     <div class="col-lg-4">
-        <div class="card h-100">
+        {% if is_github_project %}
+        <div class="card mb-4">
             <div class="card-header fw-bold"><i class="bi bi-clock-history text-dark me-2"></i>Live Recent Commits</div>
             <ul class="list-group list-group-flush">
                 {% for c in recent_commits %}
@@ -196,14 +238,28 @@
                 {% endfor %}
             </ul>
         </div>
-    </div>
-    {% endif %}
+        {% endif %}
 
-    <div class="{{ 'col-lg-8' if is_github_project else 'col-12' }}">
+        <div class="card">
+            <div class="card-header fw-bold"><i class="bi bi-activity text-primary me-2"></i>Recent Team Activity</div>
+            <ul class="list-group list-group-flush">
+                {% for act in activities %}
+                <li class="list-group-item d-flex justify-content-between align-items-center small">
+                    <span>{{ act.message }}</span>
+                    <span class="text-muted ms-2 text-nowrap">{{ act.created_at }}</span>
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted small">No recent workspace activity yet.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+
+    <div class="col-lg-8">
         <div class="row g-4">
             <div class="col-md-6">
                 <div class="card h-100">
-                    <div class="card-header fw-bold"><i class="bi bi-gear-fill text-secondary me-2"></i>Project & Mode Settings</div>
+                    <div class="card-header fw-bold"><i class="bi bi-gear-fill text-secondary me-2"></i>Project & Security Settings</div>
                     <div class="card-body">
                         <form method="POST" action="/setup">
                             <input type="hidden" name="action" value="update_project">
@@ -220,19 +276,25 @@
                             </div>
                             <div class="row g-2 mb-2">
                                 <div class="col">
-                                    <label class="form-label small text-muted mb-1">GitHub Owner (Optional)</label>
+                                    <label class="form-label small text-muted mb-1">GitHub Owner</label>
                                     <input class="form-control form-control-sm" name="github_owner" value="{{ project.github_owner }}" placeholder="e.g. warmteax">
                                 </div>
                                 <div class="col">
-                                    <label class="form-label small text-muted mb-1">Repo Name (Optional)</label>
+                                    <label class="form-label small text-muted mb-1">Repo Name</label>
                                     <input class="form-control form-control-sm" name="github_repo" value="{{ project.github_repo }}" placeholder="e.g. anti-matil-hub">
                                 </div>
                             </div>
-                            <div class="mb-3">
-                                <label class="form-label small text-muted mb-1">Target Deadline</label>
-                                <input type="date" class="form-control form-control-sm" name="deadline" value="{{ project.deadline }}" required>
+                            <div class="row g-2 mb-3">
+                                <div class="col">
+                                    <label class="form-label small text-muted mb-1">Target Deadline</label>
+                                    <input type="date" class="form-control form-control-sm" name="deadline" value="{{ project.deadline }}" required>
+                                </div>
+                                <div class="col">
+                                    <label class="form-label small text-muted mb-1">Team Edit PIN (Optional)</label>
+                                    <input class="form-control form-control-sm" name="team_pin" value="{{ project.team_pin or '' }}" placeholder="Blank = public edit">
+                                </div>
                             </div>
-                            <button class="btn btn-primary btn-sm w-100">Save Project</button>
+                            <button class="btn btn-primary btn-sm w-100">Save Project Settings</button>
                         </form>
                     </div>
                 </div>
@@ -277,8 +339,59 @@
     </div>
 </div>
 
+<!-- EDIT MEMBER MODAL -->
+<div class="modal fade" id="editMemberModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="POST" action="/setup" class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Edit Team Member</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" name="action" value="edit_member">
+                <input type="hidden" name="member_id" id="editMemberId">
+                <div class="mb-2">
+                    <label class="form-label small text-muted mb-1">Full Name</label>
+                    <input class="form-control form-control-sm" name="member_name" id="editMemberName" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small text-muted mb-1">Role / Jobdesk</label>
+                    <input class="form-control form-control-sm" name="role" id="editMemberRole" required>
+                </div>
+                <div class="mb-2">
+                    <label class="form-label small text-muted mb-1">GitHub Username</label>
+                    <input class="form-control form-control-sm" name="github_username" id="editMemberGithub">
+                </div>
+                <div class="row g-2">
+                    <div class="col">
+                        <label class="form-label small text-muted mb-1">WhatsApp Number</label>
+                        <input class="form-control form-control-sm" name="phone" id="editMemberPhone">
+                    </div>
+                    <div class="col">
+                        <label class="form-label small text-muted mb-1">Email Address</label>
+                        <input type="email" class="form-control form-control-sm" name="email" id="editMemberEmail">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
+function populateEditMember(btn) {
+    document.getElementById('editMemberId').value = btn.dataset.id;
+    document.getElementById('editMemberName').value = btn.dataset.name;
+    document.getElementById('editMemberRole').value = btn.dataset.role;
+    document.getElementById('editMemberGithub').value = btn.dataset.github || '';
+    document.getElementById('editMemberPhone').value = btn.dataset.phone || '';
+    document.getElementById('editMemberEmail').value = btn.dataset.email || '';
+}
+
 new Chart(document.getElementById('contribChart'), {
     type: 'bar',
     data: {
