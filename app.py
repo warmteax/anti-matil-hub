@@ -796,8 +796,9 @@ def schedule():
         raw_slots = request.form.getlist("slots")
         parsed_slots = []
         for item in raw_slots:
-            day, hour_str = item.split("-")
-            parsed_slots.append((day, int(hour_str)))
+            sep = "|" if "|" in item else "-"
+            day_val, hour_str = item.rsplit(sep, 1)
+            parsed_slots.append((day_val, int(hour_str)))
         models.replace_member_availability(pid, current_member["id"], parsed_slots)
         models.log_activity(pid, f"{current_member['name']} updated their spare time ({len(parsed_slots)} slots)")
         flash(f"Your spare time schedule ({current_member['name']}) has been saved!", "success")
@@ -843,11 +844,25 @@ def schedule():
             "instant_meet_url": instant_meet_url,
         }
 
+    two_week_days = vote_summary["two_week_days"]
+    weekday_to_dates = {}
+    for d_info in two_week_days:
+        weekday_to_dates.setdefault(d_info["day_short"], []).append(d_info["date_iso"])
+
     member_slots = {str(m["id"]): [] for m in members}
     for row in availabilities:
         mid = str(row["member_id"])
-        if mid in member_slots:
-            member_slots[mid].append(f"{row['day']}-{row['hour_slot']}")
+        if mid not in member_slots:
+            continue
+        day_val = row["day"]
+        if len(day_val) == 10 and day_val[4] == "-":
+            member_slots[mid].append(f"{day_val}|{row['hour_slot']}")
+        else:
+            for d_iso in weekday_to_dates.get(day_val, []):
+                member_slots[mid].append(f"{d_iso}|{row['hour_slot']}")
+
+    week1_days = [d for d in two_week_days if d["week_num"] == 1]
+    week2_days = [d for d in two_week_days if d["week_num"] == 2]
 
     return render_template(
         "schedule.html",
@@ -855,6 +870,9 @@ def schedule():
         members=members,
         current_member=current_member,
         days=schedule_matcher.DAYS,
+        two_week_days=two_week_days,
+        week1_days=week1_days,
+        week2_days=week2_days,
         hours=schedule_matcher.HOURS,
         best_slots=best_slots,
         recommended=recommended,

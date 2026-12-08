@@ -5,8 +5,30 @@ DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 HOURS = list(range(8, 22))
 
 
+def build_two_week_days(now=None):
+    now = now or datetime.now()
+    days_list = []
+    for offset in range(14):
+        target_dt = now + timedelta(days=offset)
+        day_short = DAYS[target_dt.weekday()]
+        date_short = target_dt.strftime("%b %d")
+        days_list.append({
+            "offset": offset,
+            "date_iso": target_dt.strftime("%Y-%m-%d"),
+            "day_short": day_short,
+            "date_short": date_short,
+            "full_label": f"{day_short}, {date_short}",
+            "week_num": 1 if offset < 7 else 2,
+            "is_today": offset == 0,
+        })
+    return days_list
+
+
 def evaluate_meeting_vote(members, availabilities, now=None):
+    now = now or datetime.now()
+    two_week_days = build_two_week_days(now)
     total_members = len(members)
+
     if total_members == 0:
         return {
             "best_slots": [],
@@ -16,9 +38,8 @@ def evaluate_meeting_vote(members, availabilities, now=None):
             "all_voted": False,
             "vote_pct": 0,
             "slot_counts": {},
+            "two_week_days": two_week_days,
         }
-
-    now = now or datetime.now()
 
     voted_ids = {row["member_id"] for row in availabilities}
     voted_members = [m for m in members if m["id"] in voted_ids]
@@ -34,21 +55,24 @@ def evaluate_meeting_vote(members, availabilities, now=None):
         key = (row["day"], row["hour_slot"])
         slot_map.setdefault(key, set()).add(row["member_id"])
 
-    slot_counts = {f"{d}-{h}": len(mids) for (d, h), mids in slot_map.items()}
-
+    slot_counts = {}
     chronological_slots = []
-    for day_offset in range(7):
+
+    for d_info in two_week_days:
+        day_offset = d_info["offset"]
+        date_iso = d_info["date_iso"]
+        day_name = d_info["day_short"]
+        date_display = d_info["full_label"]
         target_dt = now + timedelta(days=day_offset)
-        day_name = DAYS[target_dt.weekday()]
-        date_display = target_dt.strftime("%a, %b %d")
-        date_iso = target_dt.strftime("%Y-%m-%d")
 
         for hour in HOURS:
+            # Support both exact YYYY-MM-DD dates and any legacy weekday rows
+            mids = slot_map.get((date_iso, hour), set()) | slot_map.get((day_name, hour), set())
+            count = len(mids)
+            slot_counts[f"{date_iso}|{hour}"] = count
+
             if day_offset == 0 and hour <= now.hour:
                 continue
-
-            mids = slot_map.get((day_name, hour), set())
-            count = len(mids)
             if count == 0:
                 continue
 
@@ -62,6 +86,7 @@ def evaluate_meeting_vote(members, availabilities, now=None):
 
             chronological_slots.append({
                 "day_offset": day_offset,
+                "week_num": d_info["week_num"],
                 "day": day_name,
                 "date_iso": date_iso,
                 "date_display": date_display,
@@ -100,6 +125,7 @@ def evaluate_meeting_vote(members, availabilities, now=None):
         "all_voted": all_voted,
         "vote_pct": vote_pct,
         "slot_counts": slot_counts,
+        "two_week_days": two_week_days,
     }
 
 

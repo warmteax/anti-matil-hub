@@ -5,7 +5,7 @@
         cursor: pointer;
         user-select: none;
         touch-action: none;
-        height: 30px;
+        height: 32px;
         border-radius: 6px;
         transition: all 0.1s ease;
         background-color: #ffffff;
@@ -33,13 +33,24 @@
         background: linear-gradient(135deg, rgba(139, 92, 246, 0.10) 0%, rgba(236, 72, 153, 0.10) 100%);
         border: 1.5px solid rgba(139, 92, 246, 0.32);
     }
+    .week-toggle-btn {
+        border-radius: 999px;
+        font-size: 0.83rem;
+        font-weight: 600;
+        padding: 0.38rem 1rem;
+    }
 </style>
 
 <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
     <div>
-        <h3 class="fw-bold mb-0 gradient-text">Spare Time Vote & Leader Meeting Control</h3>
+        <h3 class="fw-bold mb-0 gradient-text d-flex align-items-center gap-2">
+            <span class="kpi-icon text-white" style="width:36px;height:36px;font-size:1rem;background:linear-gradient(135deg,#8b5cf6,#ec4899);">
+                <i class="bi bi-calendar-range-fill"></i>
+            </span>
+            <span>Spare Time Vote & Leader Meeting Control</span>
+        </h3>
         <small class="text-muted">
-            Each member edits only their own spare time. Once voted, the Leader locks in the next meeting (100% unanimous or earliest 75%+ quorum).
+            Select your spare time for <strong>This Week</strong> and <strong>Next Week</strong> (with exact dates). The Leader locks in the earliest 100% or 75%+ match.
         </small>
     </div>
     <div class="d-flex align-items-center gap-2">
@@ -67,7 +78,7 @@
     </div>
 </div>
 
-<!-- CASE 1: LEADER HAS ALREADY LOCKED IN THE NEXT MEETING (PREVENTS DAILY/HOURLY SPAM) -->
+<!-- CASE 1: LEADER HAS ALREADY LOCKED IN THE NEXT MEETING -->
 {% if project.next_meeting_label %}
 <div class="card meet-hero-card p-4 mb-4">
     <div class="row g-3 align-items-center">
@@ -81,7 +92,7 @@
                 {% endif %}
             </div>
             <h4 class="fw-bold mb-1">
-                <i class="bi bi-calendar-check text-primary me-2"></i>{{ project.next_meeting_label }}
+                <i class="bi bi-calendar-check-fill text-primary me-2"></i>{{ project.next_meeting_label }}
             </h4>
             <div class="small text-dark mb-1">
                 <strong>Participants:</strong> {{ project.next_meeting_attendees or 'All Team Members' }}
@@ -158,7 +169,7 @@
                 <span class="badge rounded-pill bg-dark">{{ recommended.match_tier }}</span>
             </div>
             <h4 class="fw-bold mb-1">
-                <i class="bi bi-calendar-event text-primary me-2"></i>{{ recommended.full_label }}
+                <i class="bi bi-calendar-event-fill text-primary me-2"></i>{{ recommended.full_label }}
             </h4>
             <div class="small text-dark mb-1">
                 <strong>Available ({{ recommended.count }}/{{ recommended.total }}):</strong> {{ recommended.available_members | join(', ') }}
@@ -223,57 +234,114 @@
                     <span class="badge rounded-pill px-3 py-2" style="background:rgba(139,92,246,0.12);color:#6d28d9;font-size:0.88rem;">
                         <i class="bi bi-person-lock me-1"></i>Editing Personal Spare Time: <strong>{{ current_member.name }}</strong>
                     </span>
-                    <div class="small text-muted mt-1">Only you can edit your own schedule cells.</div>
+                    <div class="small text-muted mt-1">Paint free slots on both This Week & Next Week before saving.</div>
                 </div>
                 <div class="d-flex gap-2">
-                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="clearAllSlots()">Clear My Grid</button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3" onclick="clearAllSlots()">Clear Both Weeks</button>
                     <button type="submit" class="btn btn-gradient btn-sm rounded-pill px-4">
                         <i class="bi bi-check2-circle me-1"></i>Save My Spare Time
                     </button>
                 </div>
             </div>
 
-            <!-- CUSTOM INTERVAL ADDER -->
+            <!-- WEEK 1 / WEEK 2 SWITCHER TABS -->
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="btn-group" role="group" aria-label="Week Selector">
+                    <button type="button" class="btn btn-dark week-toggle-btn me-1" id="btnWeek1" onclick="showWeek(1)">
+                        <i class="bi bi-calendar-week me-1"></i>This Week ({{ week1_days[0].date_short }} – {{ week1_days[-1].date_short }})
+                    </button>
+                    <button type="button" class="btn btn-outline-dark week-toggle-btn" id="btnWeek2" onclick="showWeek(2)">
+                        <i class="bi bi-calendar-plus me-1"></i>Next Week ({{ week2_days[0].date_short }} – {{ week2_days[-1].date_short }})
+                    </button>
+                </div>
+                <span class="small text-muted"><i class="bi bi-hand-index-thumb me-1"></i>Click or drag cells</span>
+            </div>
+
+            <!-- CUSTOM INTERVAL ADDER WITH EXACT DATES -->
             <div class="rounded-4 p-3 mb-3" style="background:rgba(139,92,246,0.06);border:1px solid rgba(139,92,246,0.16);">
                 <div class="row g-2 align-items-end">
-                    <div class="col-sm-3">
-                        <label class="form-label small fw-semibold text-muted mb-1">Day</label>
-                        <select class="form-select form-select-sm" id="customDay">
-                            {% for d in days %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+                    <div class="col-sm-4">
+                        <label class="form-label small fw-semibold text-muted mb-1">Date (This & Next Week)</label>
+                        <select class="form-select form-select-sm" id="customDate">
+                            {% for d in two_week_days %}
+                            <option value="{{ d.date_iso }}" data-week="{{ d.week_num }}">
+                                {{ d.full_label }} ({{ 'This Week' if d.week_num == 1 else 'Next Week' }})
+                            </option>
+                            {% endfor %}
                         </select>
                     </div>
-                    <div class="col-sm-3">
-                        <label class="form-label small fw-semibold text-muted mb-1">Start Time</label>
+                    <div class="col-sm-2">
+                        <label class="form-label small fw-semibold text-muted mb-1">Start</label>
                         <select class="form-select form-select-sm" id="customStart">
                             {% for h in hours %}<option value="{{ h }}">{{ "%02d:00"|format(h) }}</option>{% endfor %}
                         </select>
                     </div>
-                    <div class="col-sm-3">
-                        <label class="form-label small fw-semibold text-muted mb-1">End Time</label>
+                    <div class="col-sm-2">
+                        <label class="form-label small fw-semibold text-muted mb-1">End</label>
                         <select class="form-select form-select-sm" id="customEnd">
                             {% for h in range(9, 23) %}<option value="{{ h }}" {{ 'selected' if h == 10 else '' }}>{{ "%02d:00"|format(h) }}</option>{% endfor %}
                         </select>
                     </div>
-                    <div class="col-sm-3">
+                    <div class="col-sm-4">
                         <button type="button" class="btn btn-dark btn-sm rounded-pill w-100" onclick="applyCustomInterval()">
-                            <i class="bi bi-plus-lg me-1"></i>Add Interval
+                            <i class="bi bi-plus-lg me-1"></i>Add Date Interval
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- DRAG-TO-SELECT PERSONAL SPARE-TIME GRID -->
-            <div class="table-responsive">
-                <table class="table table-bordered table-sm text-center align-middle mb-0" id="dragGrid">
+            <!-- WEEK 1 GRID (THIS WEEK WITH EXACT DATES) -->
+            <div class="table-responsive week-pane" id="weekPane1">
+                <table class="table table-bordered table-sm text-center align-middle mb-0 drag-grid">
                     <thead class="table-light">
-                        <tr><th style="width: 92px;">Time</th>{% for d in days %}<th>{{ d }}</th>{% endfor %}</tr>
+                        <tr>
+                            <th style="width: 92px;">Time</th>
+                            {% for d in week1_days %}
+                            <th class="{{ 'table-primary' if d.is_today else '' }}">
+                                <div class="fw-bold">{{ d.day_short }}</div>
+                                <div class="small fw-normal text-muted">{{ d.date_short }}</div>
+                            </th>
+                            {% endfor %}
+                        </tr>
                     </thead>
                     <tbody>
                     {% for h in hours %}
                         <tr>
                             <td class="fw-semibold small text-muted bg-light">{{ "%02d:00"|format(h) }} - {{ "%02d:00"|format(h+1) }}</td>
-                            {% for d in days %}
-                            {% set slot_key = d ~ '-' ~ h %}
+                            {% for d in week1_days %}
+                            {% set slot_key = d.date_iso ~ '|' ~ h %}
+                            {% set cnt = vote_summary.slot_counts.get(slot_key, 0) %}
+                            <td class="slot-cell {{ 'heat-high' if cnt >= 2 else ('heat-low' if cnt == 1 else '') }}" data-slot="{{ slot_key }}">
+                                <input class="d-none slot-checkbox" type="checkbox" name="slots" value="{{ slot_key }}">
+                                {% if cnt > 0 %}<span class="heat-badge">{{ cnt }}/{{ members|length }}</span>{% endif %}
+                            </td>
+                            {% endfor %}
+                        </tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- WEEK 2 GRID (NEXT WEEK WITH EXACT DATES) -->
+            <div class="table-responsive week-pane d-none" id="weekPane2">
+                <table class="table table-bordered table-sm text-center align-middle mb-0 drag-grid">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 92px;">Time</th>
+                            {% for d in week2_days %}
+                            <th>
+                                <div class="fw-bold">{{ d.day_short }}</div>
+                                <div class="small fw-normal text-primary">{{ d.date_short }}</div>
+                            </th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                    {% for h in hours %}
+                        <tr>
+                            <td class="fw-semibold small text-muted bg-light">{{ "%02d:00"|format(h) }} - {{ "%02d:00"|format(h+1) }}</td>
+                            {% for d in week2_days %}
+                            {% set slot_key = d.date_iso ~ '|' ~ h %}
                             {% set cnt = vote_summary.slot_counts.get(slot_key, 0) %}
                             <td class="slot-cell {{ 'heat-high' if cnt >= 2 else ('heat-low' if cnt == 1 else '') }}" data-slot="{{ slot_key }}">
                                 <input class="d-none slot-checkbox" type="checkbox" name="slots" value="{{ slot_key }}">
@@ -290,9 +358,9 @@
 
     <div class="col-lg-4">
         <div class="card">
-            <div class="card-header fw-bold"><i class="bi bi-stars text-warning me-2"></i>Spare-Time Overlap Windows</div>
+            <div class="card-header fw-bold"><i class="bi bi-stars text-warning me-2"></i>2-Week Spare-Time Overlap</div>
             <ul class="list-group list-group-flush">
-                {% for s in best_slots[:10] %}
+                {% for s in best_slots[:12] %}
                 <li class="list-group-item bg-transparent {{ 'list-group-item-success' if s.is_unanimous else '' }}">
                     <div class="d-flex justify-content-between align-items-center">
                         <strong>{{ s.full_label }}</strong>
@@ -341,6 +409,17 @@ const currentMemberId = "{{ current_member.id }}";
 let isDragging = false;
 let dragState = true;
 
+function showWeek(weekNum) {
+    document.getElementById('weekPane1').classList.toggle('d-none', weekNum !== 1);
+    document.getElementById('weekPane2').classList.toggle('d-none', weekNum !== 2);
+    document.getElementById('btnWeek1').className = weekNum === 1
+        ? 'btn btn-dark week-toggle-btn me-1'
+        : 'btn btn-outline-dark week-toggle-btn me-1';
+    document.getElementById('btnWeek2').className = weekNum === 2
+        ? 'btn btn-dark week-toggle-btn'
+        : 'btn btn-outline-dark week-toggle-btn';
+}
+
 function setCellSelected(cell, selected) {
     const cb = cell.querySelector('.slot-checkbox');
     cb.checked = selected;
@@ -359,15 +438,18 @@ function clearAllSlots() {
 }
 
 function applyCustomInterval() {
-    const day = document.getElementById('customDay').value;
+    const dateSelect = document.getElementById('customDate');
+    const dateIso = dateSelect.value;
+    const weekNum = parseInt(dateSelect.options[dateSelect.selectedIndex].dataset.week, 10);
     const start = parseInt(document.getElementById('customStart').value, 10);
     const end = parseInt(document.getElementById('customEnd').value, 10);
     if (end <= start) {
         alert('End time must be after start time.');
         return;
     }
+    showWeek(weekNum);
     for (let h = start; h < end; h++) {
-        const cell = document.querySelector(`.slot-cell[data-slot="${day}-${h}"]`);
+        const cell = document.querySelector(`.slot-cell[data-slot="${dateIso}|${h}"]`);
         if (cell) setCellSelected(cell, true);
     }
 }
@@ -403,15 +485,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }, { passive: false });
     });
 
-    const grid = document.getElementById('dragGrid');
-    grid.addEventListener('touchmove', (e) => {
-        if (!isDragging) return;
-        e.preventDefault();
-        const touch = e.touches[0];
-        const target = document.elementFromPoint(touch.clientX, touch.clientY);
-        const cell = target ? target.closest('.slot-cell') : null;
-        if (cell) setCellSelected(cell, dragState);
-    }, { passive: false });
+    document.querySelectorAll('.drag-grid').forEach(grid => {
+        grid.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const target = document.elementFromPoint(touch.clientX, touch.clientY);
+            const cell = target ? target.closest('.slot-cell') : null;
+            if (cell) setCellSelected(cell, dragState);
+        }, { passive: false });
+    });
 
     document.addEventListener('mouseup', () => { isDragging = false; });
     document.addEventListener('touchend', () => { isDragging = false; });
