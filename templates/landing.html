@@ -25,14 +25,14 @@
     }
 </style>
 
-<div class="row justify-content-center py-4">
-    <div class="col-lg-8 text-center">
+<div class="row justify-content-center py-3">
+    <div class="col-lg-9 text-center">
         <span class="badge rounded-pill px-3 py-2 mb-3" style="background:rgba(139,92,246,0.12);color:#7c3aed;">
-            <i class="bi bi-shield-lock-fill me-1"></i>Private Team Rooms • Personal Schedule Voting • Google Meet Sync
+            <i class="bi bi-shield-lock-fill me-1"></i>Private Team Rooms • Hybrid Contribution Fairness • 2-Week Smart Meet Sync
         </span>
         <h1 class="hero-title gradient-text mb-2">Anti-Matil Hub</h1>
         <p class="text-muted fs-5 mb-4">
-            Zero-freerider collaboration space for group projects. Create a private team room or enter your 9-digit session code.
+            Eliminate freeriding (<em>"matil"</em>) in university group projects. Track real code commits, weighted jobdesks, and 2-week meeting availability in one private workspace.
         </p>
 
         {% if active_project %}
@@ -50,16 +50,21 @@
         </div>
         {% endif %}
 
-        <!-- PRIVATE SESSION PORTAL (NO PUBLIC ROOM LIST) -->
+        <!-- PRIVATE SESSION PORTAL -->
         <div class="card p-4 p-md-5 mb-4">
-            <p class="fw-semibold text-secondary mb-3">You can either</p>
-            <div>
+            <p class="fw-semibold text-secondary mb-3">Start a workspace or test an instant sample room</p>
+            <div class="d-flex flex-wrap justify-content-center gap-3">
                 <button type="button"
-                        class="btn btn-gradient btn-lg rounded-pill px-5 py-3"
+                        class="btn btn-gradient btn-lg rounded-pill px-4 py-3"
                         data-bs-toggle="modal"
                         data-bs-target="#createRoomModal">
-                    <i class="bi bi-plus-circle-fill me-2"></i>Create a new session
+                    <i class="bi bi-plus-circle-fill me-2"></i>Create a New Session
                 </button>
+                <form method="POST" action="/room/demo" class="d-inline">
+                    <button type="submit" class="btn btn-outline-dark btn-lg rounded-pill px-4 py-3">
+                        <i class="bi bi-lightning-charge-fill text-warning me-1"></i>Try Instant Demo Room
+                    </button>
+                </form>
             </div>
             <div class="small text-muted mt-2">
                 Sessions remain private & active until <strong>Deadline + 14 days</strong>
@@ -81,6 +86,34 @@
                     Join
                 </button>
             </form>
+        </div>
+
+        <!-- PROBLEM & VALUE PROPOSITION CARDS (K1 & K2) -->
+        <div class="row g-3 text-start">
+            <div class="col-md-4">
+                <div class="card p-3 h-100">
+                    <div class="fw-bold mb-1"><i class="bi bi-person-exclamation text-danger me-2"></i>1. Stop Hidden Freeriding</div>
+                    <small class="text-muted">
+                        Combines live GitHub commit counts (50%) and weighted task completions (50%) to automatically flag inactive or overdue members before deadline day.
+                    </small>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-3 h-100">
+                    <div class="fw-bold mb-1"><i class="bi bi-calendar-range-fill text-primary me-2"></i>2. End Chat-Poll Chaos</div>
+                    <small class="text-muted">
+                        Members paint their 2-week spare time on a drag grid. The algorithm finds the earliest 100% unanimous or 75%+ quorum slot with 1-click Google Meet sync.
+                    </small>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card p-3 h-100">
+                    <div class="fw-bold mb-1"><i class="bi bi-shield-check text-success me-2"></i>3. Private & Leader-Safe</div>
+                    <small class="text-muted">
+                        Protected by private 9-digit room codes, personal schedule locks per member, leader-controlled meeting cadence, and multi-step room closure verification.
+                    </small>
+                </div>
+            </div>
         </div>
     </div>
 </div>

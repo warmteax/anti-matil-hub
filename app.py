@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 import json
 import os
 import smtplib
@@ -204,6 +204,78 @@ def create_room():
     )
     flash(
         f"Room created! Share code {models.format_room_code(project['room_code'])} with your teammates.",
+        "success",
+    )
+    return redirect(url_for("dashboard"))
+
+
+
+@app.route("/room/demo", methods=["POST"])
+def create_demo_room():
+    today = date.today()
+    deadline_str = (today + timedelta(days=10)).isoformat()
+    project = models.create_room(
+        name="DDP1 Group 4 - Anti-Matil Demo",
+        leader_name="Albert (Leader)",
+        leader_email="leader.demo@ui.ac.id",
+        deadline=deadline_str,
+        project_type="general",
+        github_owner="",
+        github_repo="",
+        team_pin="",
+    )
+    pid = project["id"]
+    pid_str = str(pid)
+
+    # Leader was auto-added as first member; add 3 realistic teammates
+    members = models.get_members(pid)
+    leader_id = members[0]["id"]
+    models.update_member(pid, leader_id, "Albert (Leader)", "", "Backend & Architecture", "leader.demo@ui.ac.id", "08120000001")
+    models.add_member(pid, "Raya Mecca", "", "Frontend & UI/UX", "raya@ui.ac.id", "08120000002")
+    models.add_member(pid, "Nadia Putri", "", "Database & API", "nadia@ui.ac.id", "08120000003")
+    models.add_member(pid, "Bima Pratama", "", "QA & Documentation", "bima@ui.ac.id", "08120000004")
+
+    all_members = models.get_members(pid)
+    m_by_name = {m["name"]: m["id"] for m in all_members}
+    raya_id = m_by_name["Raya Mecca"]
+    nadia_id = m_by_name["Nadia Putri"]
+    bima_id = m_by_name["Bima Pratama"]
+
+    # Add interconnected tasks (Done, In Progress, Todo, and Overdue to showcase At-Risk detection)
+    models.add_task(pid, "Design ERD & SQLite Schema", leader_id, 4, (today + timedelta(days=2)).isoformat())
+    models.add_task(pid, "Build Responsive Dashboard UI", raya_id, 4, (today + timedelta(days=3)).isoformat())
+    models.add_task(pid, "Implement Schedule Quorum Matcher", nadia_id, 5, (today + timedelta(days=4)).isoformat())
+    models.add_task(pid, "Write Unit Tests & User Guide", bima_id, 3, (today - timedelta(days=1)).isoformat())
+
+    tasks = models.get_tasks(pid)
+    for t in tasks:
+        if t["assignee_id"] in (leader_id, raya_id):
+            models.update_task_status(pid, t["id"], "Done")
+        elif t["assignee_id"] == nadia_id:
+            models.update_task_status(pid, t["id"], "In Progress")
+
+    # Add overlapping 2-week availability votes so Schedule & Meet shows an instant 100% Unanimous match
+    two_weeks = schedule_matcher.build_two_week_days()
+    target_day_1 = two_weeks[2]["date_iso"]
+    target_day_2 = two_weeks[8]["date_iso"]
+    models.replace_member_availability(pid, leader_id, [(target_day_1, 19), (target_day_1, 20), (target_day_2, 19)])
+    models.replace_member_availability(pid, raya_id, [(target_day_1, 19), (target_day_1, 20), (target_day_2, 19)])
+    models.replace_member_availability(pid, nadia_id, [(target_day_1, 19), (target_day_2, 19)])
+    models.replace_member_availability(pid, bima_id, [(target_day_1, 19), (target_day_2, 20)])
+
+    models.log_activity(pid, "Initialized interactive demo workspace with sample team & tasks")
+
+    session["room_code"] = project["room_code"]
+    users_map = session.get("room_users") or {}
+    users_map[pid_str] = "Albert (Leader)"
+    session["room_users"] = users_map
+
+    leader_map = session.get("leader_rooms") or {}
+    leader_map[pid_str] = True
+    session["leader_rooms"] = leader_map
+
+    flash(
+        f"Demo room ready ({models.format_room_code(project['room_code'])})! Explore Dashboard, Task Board, and Schedule & Meet.",
         "success",
     )
     return redirect(url_for("dashboard"))
@@ -882,6 +954,27 @@ def schedule():
         unlocked=unlocked,
         pin_enabled=bool(get_effective_pin(project)),
     )
+
+
+
+@app.errorhandler(404)
+def page_not_found(_err):
+    return render_template(
+        "error.html",
+        code=404,
+        title="Page Not Found",
+        message="The page or room link you requested does not exist or has expired.",
+    ), 404
+
+
+@app.errorhandler(500)
+def internal_server_error(_err):
+    return render_template(
+        "error.html",
+        code=500,
+        title="Unexpected Application Error",
+        message="Something went wrong while processing your request. Your saved room data is safe.",
+    ), 500
 
 
 if __name__ == "__main__":
