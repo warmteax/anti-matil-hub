@@ -110,6 +110,6 @@ This project integrates multiple technologies and architectural patterns beyond 
 
 | Name | Role & Responsibilities |
 | :--- | :--- |
-| **Ahmad Mufadhdhal (2606895256)** | Flask Backend Architecture, SQLite Schema & Migrations (`app.py`, `models.py`), Leader Meeting Cadence |
-| **Raya Mecca Dhianita Hakim (2606748906)** | GitHub REST API Tracker & Hybrid Fairness Scoring (`github_tracker.py`, `task_manager.py`) |
-| **Rayhan Rajodi Nofes (2606860050)** | 2-Week Quorum Scheduling Algorithm & Google Calendar/Meet Sync (`schedule_matcher.py`, `schedule.html`) |
+| **Ahmad Mufadhdhal (2606895256)** | Flask Backend Architecture, SQLite Schema & Migrations (`app.py`, `models.py`), Leader Meeting Cadence & Core UI Templates (`base.html`, `landing.html`, `join_room.html`, `error.html`) |
+| **Raya Mecca Dhianita Hakim (2606748906)** | GitHub REST API Tracker, Hybrid Fairness Scoring & Task Management (`github_tracker.py`, `task_manager.py`), Dashboard & Task Views (`dashboard.html`, `tasks.html`) |
+| **Rayhan Rajodi Nofes (2606860050)** | 2-Week Quorum Scheduling Algorithm & Google Calendar/Meet Sync & Schedule UI (`schedule_matcher.py`, `schedule.html`), Chart.js Analytics & Documentation (`README.md`) |
