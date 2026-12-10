@@ -38,8 +38,8 @@ def fetch_member_contributions(owner, repo, members):
     for m in members:
         mid = m["id"]
         for alias in (
-            m.get("github_username", ""),
-            m.get("name", ""),
+            m.get("github_username") or "",
+            m.get("name") or "",
             (m.get("email") or "").split("@")[0],
         ):
             clean = alias.strip().lower()
@@ -96,7 +96,8 @@ def fetch_member_contributions(owner, repo, members):
             "email": m.get("email", ""),
             "phone": m.get("phone", ""),
             "commit_count": count,
-            "commit_share": percentage,
+            "commit_share": percentage,.
+
             "idle_days": idle_days,
         })
 
@@ -140,7 +141,7 @@ def _empty_stats(members):
             "id": m["id"],
             "name": m["name"],
             "role": m.get("role", ""),
-            "github_username": m.get("github_username", ""),
+            "github_username": m.get("github_username, ""),
             "email": m.get("email", ""),
             "phone": m.get("phone", ""),
             "commit_count": 0,
