@@ -97,7 +97,7 @@ def fetch_member_contributions(owner, repo, members):
             "email": m.get("email", ""),
             "phone": m.get("phone", ""),
             "commit_count": count,
-            "commit_share": percentage,.
+            "commit_share": percentage,
 
             "idle_days": idle_days,
         })
