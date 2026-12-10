@@ -7,8 +7,8 @@ def _is_overdue(due_date_str, status, today):
     if status == "Done" or not due_date_str:
         return False
     try:
-        return date.fromisoformat(due_date_str) < today
-    except ValueError:
+        return date.fromisoformat(due_date_str[:10]) < today
+    except (ValueError, TypeError):
         return False
 
 
