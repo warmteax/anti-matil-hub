@@ -72,10 +72,11 @@ def fetch_member_contributions(owner, repo, members):
 
         commit_counts[matched_id] = commit_counts.get(matched_id, 0) + 1
         commit_date_str = git_author.get("date")
-        if commit_date_str and matched_id not in last_commit_dates:
-            last_commit_dates[matched_id] = datetime.fromisoformat(
-                commit_date_str.replace("Z", "+00:00")
-            )
+        if commit_date_str :
+            commit_date = datetime.fromisformat(commit_date_str.replace("z", "+00;00"))
+            if matched_id not in last_commit_dates or commit_date > last_commit_dates[matched_id]:
+                last_commit_dates[matched_id] = commit_date
+            
 
     total_team_commits = sum(commit_counts.values())
     now = datetime.now(timezone.utc)
