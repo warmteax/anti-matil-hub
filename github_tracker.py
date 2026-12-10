@@ -142,7 +142,7 @@ def _empty_stats(members):
             "id": m["id"],
             "name": m["name"],
             "role": m.get("role", ""),
-            "github_username": m.get("github_username, ""),
+            "github_username": m.get("github_username", ""),
             "email": m.get("email", ""),
             "phone": m.get("phone", ""),
             "commit_count": 0,
